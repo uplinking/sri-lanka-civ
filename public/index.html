@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sri Lanka Civ</title>
+  <meta name="description" content="Sri Lanka drawn as a turn-based strategy map: terrain, cities, yields, wonders and lenses, every number from the developing-country.org data API.">
+  <meta property="og:title" content="Sri Lanka Civ">
+  <meta property="og:description" content="Terrain, cities, yields, wonders and lenses, every number from one free API.">
+  <meta property="og:image" content="og-image.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0f1c26">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,500..700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="map" aria-label="Hex map of Sri Lanka"></canvas>
+
+  <header id="topbar">
+    <div class="brand">
+      <svg class="emblem" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 11v18L20 38 4 29V11z" fill="#1d3a2c" stroke="#d9a441" stroke-width="2"/><path d="M19 9c3 1 6 5 7 9 1 5-1 10-5 12-3 1-5-1-6-4-1-4 0-8 1-11 0-2 1-5 3-6z" fill="#8fbf5a"/><path d="M22 14l3 6-3 1z" fill="#6c5a3a"/></svg>
+      <div><h1>Sri Lanka <span class="civ">Civ</span></h1></div>
+    </div>
+    <nav id="yields" aria-label="National yields"></nav>
+    <div class="actions">
+      <button id="btn-about" class="btn">How this was made</button>
+      <button id="btn-almanac" class="btn">Almanac</button>
+      <a class="api-pill" href="https://explore.developing-country.org/developers" target="_blank" rel="noopener"><span>Built on the</span> <b>developing-country.org API</b> <i>↗</i></a>
+    </div>
+  </header>
+
+  <aside id="lens-card" aria-label="Lenses and layers">
+    <div class="lens-head"><span>Lenses</span><button id="lens-close" class="x" aria-label="Close">×</button></div>
+    <div id="lens-list"></div>
+    <div class="lens-head small"><span>Layers</span></div>
+    <div id="layer-list"></div>
+  </aside>
+  <button id="lens-toggle" class="fab"><span class="k">Lens</span> <span id="lens-current">Terrain</span> ▾</button>
+
+  <section id="legend" hidden></section>
+
+  <div id="zoom">
+    <button id="btn-zin" aria-label="Zoom in">+</button>
+    <button id="btn-zout" aria-label="Zoom out">−</button>
+    <button id="btn-home" aria-label="Whole island">⌂</button>
+  </div>
+
+  <aside id="panel" hidden>
+    <button id="panel-close" class="x" aria-label="Close">×</button>
+    <div id="panel-body"></div>
+  </aside>
+
+  <div id="tip" hidden></div>
+
+  <div id="modal" hidden>
+    <div class="modal-card"><button id="modal-close" class="x" aria-label="Close">×</button><div id="modal-body"></div></div>
+  </div>
+
+  <footer id="credit">Every number from the <a href="https://explore.developing-country.org/developers" target="_blank" rel="noopener">developing-country.org API</a> · after Andrej Karpathy’s <a href="https://karpathy.ai/usaciv" target="_blank" rel="noopener">usaciv</a> · <a href="https://github.com/uplinking/sri-lanka-civ" target="_blank" rel="noopener">source</a></footer>
+
+  <noscript><p style="color:#fff;padding:80px 20px">This map needs JavaScript.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

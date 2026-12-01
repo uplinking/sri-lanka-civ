@@ -1,0 +1,10 @@
+{
+  "name": "sri-lanka-civ",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "node scripts/build-data.mjs",
+    "serve": "python3 -m http.server 8787 -d public",
+    "deploy": "env -u CLOUDFLARE_ACCOUNT_ID -u CLOUDFLARE_API_TOKEN bunx wrangler deploy --profile uplinking"
+  }
+}

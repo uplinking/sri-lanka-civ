@@ -1,0 +1,186 @@
+# Sri Lanka Civ
+
+**Live: [civ.developing-country.org](https://civ.developing-country.org)** (also at [sri-lanka-civ.uplinking.workers.dev](https://sri-lanka-civ.uplinking.workers.dev))
+
+Sri Lanka drawn as a turn-based strategy map: hex terrain, cities with yields, wonders, resources, ports, trade
+routes and lenses. It is a visualizer, not a game, and every number on it comes from one free API: the
+[developing-country.org data API](https://explore.developing-country.org/developers).
+
+![The whole island as a strategy map: hex terrain, province borders, city banners and sea routes](docs/images/hero.jpg)
+
+<table>
+  <tr>
+    <td><img src="docs/images/kandy.jpg" alt="The hill country around Kandy up close: forest and hill hexes, cities with population banners, the Kandy city panel with Census 2024 figures"></td>
+    <td><img src="docs/images/lens-density.jpg" alt="The population-density lens: every hex coloured by people per km² from 14,000 GN divisions"></td>
+  </tr>
+</table>
+
+It is inspired by Andrej Karpathy’s [The United States as a strategy-game map](https://karpathy.ai/usaciv)
+(usaciv). See [Credit](#credit).
+
+## What is on the map
+
+- **Terrain.** 2,600 land hexes of about 27 km² each. The ground is the dominant ESA WorldCover 2021 class
+  (forest, cropland, grassland, shrub, built-up, wetland, mangrove, water). Hills and mountains come from SRTM
+  elevation. The sea is shaded by its real depth.
+- **Cities.** 77 Divisional Secretariat Divisions (DSDs) chosen by a published rule, each with a population
+  banner. Click one for Census 2024 population, change since 2012, density, households, water, electricity,
+  cooking fuel, toilets, age structure, and hospitals and schools mapped nearby.
+- **Yields.** Each district has five yields, totalled in the top bar. Click a yield for a district
+  leaderboard.
+- **Wonders.** 17 national parks and 26 historic sites.
+- **Resources.** Rice, waterfalls and BOI industrial zones.
+- **Infrastructure.** Expressways (open and planned), the five ports with their cargo, Colombo’s trunk and
+  feeder sea routes to the world, and the ferries.
+- **Lenses.** Provinces, population density, population change 2012–2024, aged 60+, poverty, bank branches,
+  informal work, unemployment, computer literacy, piped water, firewood cooking and elevation. Each legend
+  says which level the figure exists at (hex, DSD, district or province) and cites its dataset.
+- **Almanac.** Every dataset, with publisher, vintage, licence, what it is used for and the exact API call
+  that fetched it.
+- **How this was made.** The API calls, the rules and the gaps.
+- Works on phones: pinch to zoom, and lenses sit in a bottom sheet.
+
+## Dataset → game mapping
+
+| On the map | Dataset (API id) | Publisher | Year | Rule |
+|---|---|---|---|---|
+| Land and sea, district and province borders | `demographics` (districts layer) | Dept. of Census & Statistics; geometries via gig-data | 2024 | A hex is land if 3 of 7 sample points fall in a district, or if a GN division’s centre falls in it |
+| People on every hex, density and growth lenses | `demographics` (GN divisions layer) | Dept. of Census & Statistics | 2012, 2024 | Each of 14,021 GN divisions counts in the hex holding its centre |
+| Hex ground (forest, cropland, …) | `land-cover-grid` | ESA WorldCover | 2021 | Most common class among 7 points in the hex |
+| Hills, mountains, sea depth, elevation lens | `hillshade` (SRTM terrain tiles) | NASA SRTM via AWS | 2000 | Mean of 19 samples ≥ 1,500 m is mountains; ≥ 500 m, or ≥ 350 m of relief, is hills |
+| Cities, city panels, age, water and firewood lenses | `census-age-sex-dsd`, `census-households-dsd` | Dept. of Census & Statistics | 2024 | A DSD with ≥ 1,000 people/km² is a city, plus each district’s densest DSD |
+| Food yield, rice resources | `paddy-production-history` | Dept. of Census & Statistics | 2025 | Maha + Yala paddy, thousand tonnes. One sheaf per 50,000 t, on the district’s cropland and then its lowest hexes |
+| Production yield | `building-construction-district` | Dept. of Census & Statistics | 2024 | New buildings completed |
+| Gold yield, banking lens | `bank-branches-density` | Central Bank of Sri Lanka | 2025 | Branches of all licensed banks; branches per 100,000 people |
+| Science yield, literacy lens | `computer-digital-literacy` | Dept. of Census & Statistics | 2024 | Computer literacy, % of people aged 5+ |
+| Culture yield | `attractions` | OpenStreetMap | 2026 | Historic sites and museums in the district |
+| Wonders | `parks`, `attractions` | OpenStreetMap | 2026 | Every national park; every historic site (archaeological site, ruins, monument, fort, castle) with a Wikipedia link |
+| Protected land hatch | `parks` | OpenStreetMap | 2026 | Hex centre inside a park or reserve |
+| Waterfalls, industry | `waterfalls`, `boi-zones` | OpenStreetMap; Board of Investment | 2026 | At their mapped location |
+| Ports | `port-traffic-cargo`, `sea-routes` | Dept. of Census & Statistics; searoute | 2024 | Cargo in the latest year each port reports |
+| Sea routes and ferries | `sea-routes` | Eurostat searoute / OSM | 2026 | Drawn as given |
+| Expressways | `expressways` | OpenStreetMap | 2026 | Open lines solid, planned dashed |
+| Hospitals, schools per city | `hospitals`, `schools` | OpenStreetMap | 2026 | Counted per DSD by nearest GN centre |
+| Poverty lens | `poverty-headcount-district` | Dept. of Census & Statistics | 2019 | HIES headcount ratio |
+| Informal work lens | `informal-sector-employment-district` | Dept. of Census & Statistics | 2025 | % of non-farm jobs |
+| Unemployment lens | `unemployment-by-province` | Dept. of Census & Statistics | 2025 | Province, both sexes |
+
+The same rules are written into `public/data/world.json` (`rules`) and shown in the app.
+
+## Gaps in the API
+
+Where the API lacks something, the map leaves it out rather than pulling it from elsewhere:
+
+- **Tea, rubber, coconut, fisheries, livestock and minerals by district.** Those tables are national totals
+  only, so there are no plantation, fishing or gem resources.
+- **Output, income or GDP below national level.** Gold is bank branches, not money.
+- **Airports, railways, power stations and named reservoirs or dams.** None is a dataset yet.
+- **Elevation values.** The `hillshade` dataset points at the public SRTM terrain tiles, and the build reads
+  those tiles directly. An elevation endpoint (a value per point or per cell) would close this.
+- **Tourism by district**, and a district poverty series newer than 2019.
+- **English names for some heritage sites.** OpenStreetMap carries some of them only in Sinhala. Those are
+  shown as tagged.
+
+Data notes seen while building (worth checking at source):
+
+- Kurunegala’s Maha-season paddy is 25–39 thousand tonnes in 2023–2025 against 200–300 for its Yala season.
+  The Maha figure looks low for the district.
+- Galle port reports 1 thousand tonnes of cargo (2023), and Hambantota has no cargo figure after 2022.
+
+## Live API or baked data?
+
+**Baked.** The keyed `/v1` API answers `401 missing_api_key` on every data route; only the index, OpenAPI,
+`llms.txt`, changelog and Atom feed are keyless. A web page cannot hold a key safely, and browser use of a key
+is opt-in per website, so the map does not call the API from the browser.
+
+Instead, `scripts/build-data.mjs` calls the API at build time and writes one file, `public/data/world.json`
+(about 460 KB). The page loads only that file and holds no secret. It also loads fast and puts no load on the
+API.
+
+The build script reads `DC_API_KEY` from the environment or from a git-ignored `.env`:
+
+- **With a key**, every call goes to `https://api.developing-country.org/v1`: `/datasets/{id}/rows` for
+  tables, `/datasets/{id}/features` for spatial layers and `/datasets/{id}` for metadata.
+- **Without a key**, it uses the platform’s keyless routes, which serve the same rows: the table export
+  `/api/tables/{id}.csv` and the public files that `/v1` lists as each spatial dataset’s distributions.
+
+The route used is recorded in `world.json` (`route`, and `calls` lists every request), and the app says which
+route built the copy you are looking at. **The deployed copy was built through the keyless routes**, because
+no key was available when it was built. Rebuild with a key to make it a pure `/v1` build (see below).
+
+## How to run it
+
+Needs Node 20+ and nothing else: there are no dependencies.
+
+```bash
+cp .env.example .env               # optional: paste a key from the developer portal
+node scripts/build-data.mjs        # → public/data/world.json (about a minute; cached in .cache/)
+python3 -m http.server 8787 -d public   # → http://localhost:8787
+```
+
+`OFFLINE=1 node scripts/build-data.mjs` rebuilds from `.cache/` without touching the network.
+
+Deploy (Uplinking Cloudflare account):
+
+```bash
+env -u CLOUDFLARE_ACCOUNT_ID -u CLOUDFLARE_API_TOKEN bunx wrangler deploy --profile uplinking
+```
+
+It is a Worker with static assets only (`wrangler.jsonc`): no code runs on the server and no secrets are
+bound. It costs nothing on the Workers free tier at announcement-scale traffic; static asset requests are not
+billed as Worker invocations.
+
+### Files
+
+```
+scripts/api.mjs         the API client: /v1 with a key, the keyless routes without; logs every call
+scripts/build-data.mjs  data → hexes, cities, yields, wonders, resources, lenses; writes public/data/world.json
+public/index.html       the page
+public/js/main.js       camera, input and the Canvas renderer
+public/js/art.js        all the map art, drawn in code
+public/js/lenses.js     lens definitions and colour ramps
+public/js/ui.js         panels, legend, Almanac, "How this was made"
+public/js/hex.js        hex grid (adapted from usaciv, MIT)
+public/js/camera.js     camera with eased zoom and fly-to (adapted from usaciv, MIT)
+```
+
+## Decisions
+
+- **Name:** Sri Lanka Civ. Repository `uplinking/sri-lanka-civ`, Worker `sri-lanka-civ`.
+- **Baked data, no key in the browser** (above).
+- **Hex size 3.2 km radius (≈27 km²).** That is close to the 0.05° land-cover cells, gives about 2,600 land
+  hexes and stays smooth on phones.
+- **Cities are DSDs.** The API has no list of towns. The DSD is the finest unit with Census 2024 tables, so a
+  city carries its DSD’s name. That means names like *Nuwaragam Palatha East* (the DSD around Anuradhapura)
+  rather than a familiar town name.
+- **Yields are named honestly in the UI.** Food is paddy, Production is new buildings, Gold is bank branches,
+  Science is computer literacy, and Culture is mapped historic sites. Each is a real figure with a game label.
+- **Positions of rice sheaves are schematic.** The count per district is real; where they sit inside the
+  district is not.
+- **No ethnicity or religion lenses**, although the API has them by district. A strategy-game frame suits them
+  badly.
+- **Reuse of usaciv:** only the hex grid and camera, under its MIT licence. All rendering, art, UI and the data
+  pipeline are new.
+- **Fonts:** Fraunces and IBM Plex Sans from Google Fonts.
+
+## Licence and terms
+
+The code is MIT-licensed ([LICENSE](LICENSE)); [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the usaciv
+notice. The licence covers the code, not the data.
+
+- Most official tables come from the Department of Census and Statistics and the Central Bank of Sri Lanka.
+  The API records them as *all rights reserved* or *no licence stated*. The map shows derived figures with a
+  citation to each publisher and does not republish their tables.
+- OpenStreetMap data © OpenStreetMap contributors (ODbL).
+- Land cover © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (CC BY 4.0).
+- Elevation: NASA SRTM via AWS Terrain Tiles (public domain).
+
+## Credit
+
+The idea, and the hex grid and camera code, come from Andrej Karpathy’s
+**[The United States as a strategy-game map](https://karpathy.ai/usaciv)** (usaciv, MIT licence). Thank you.
+
+The strategy-game look is a genre convention. Every glyph, icon and texture here is original and drawn in
+code. This project is not affiliated with or endorsed by any game publisher.
+
+Built on the [developing-country.org API](https://explore.developing-country.org/developers).
