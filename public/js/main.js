@@ -9,7 +9,19 @@ import { initUI } from './ui.js';
 const canvas = document.getElementById('map');
 const ctx = canvas.getContext('2d');
 
-const world = await (await fetch('data/world.json')).json();
+// The data always revalidates (cheap 304s), so code and data never drift apart; a failed load is retried once.
+async function loadWorld() {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch('data/world.json', { cache: 'no-cache' });
+      if (res.ok) return await res.json();
+    } catch {}
+    await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+  }
+  document.body.insertAdjacentHTML('beforeend', '<p class="load-error">The map data did not load. <a href="">Try again</a>.</p>');
+  throw new Error('world.json did not load');
+}
+const world = await loadWorld();
 const grid = makeGrid(world.grid);
 const H = world.hexes;
 const N = grid.size;

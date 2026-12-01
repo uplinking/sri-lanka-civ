@@ -1,6 +1,8 @@
 /data/*
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, no-cache
 /js/*
-  Cache-Control: public, max-age=300
+  Cache-Control: public, no-cache
 /css/*
-  Cache-Control: public, max-age=300
+  Cache-Control: public, no-cache
+/docs/*
+  Cache-Control: public, max-age=86400
