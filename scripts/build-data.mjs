@@ -689,11 +689,11 @@ const fY = latest(fiscal), dY = latest(debt), rY = latest(rev);
 const fRow = fiscal.find((r) => r.year === fY), dRow = debt.find((r) => r.year === dY), rRow = rev.find((r) => r.year === rY);
 const prov = (r) => (r?.provisional === 'true' ? ' (provisional)' : '');
 section('treasury', 'Treasury', 'The state’s income, its spending and what it owes.', [
-  stat('Government revenue', num(fRow.total_revenue_rs_million), 'LKR million', Number(fY), 'government-fiscal-operations-annual', { note: `${fY}${prov(fRow)}`, series: series(fiscal, 'year', 'total_revenue_rs_million') }),
+  stat('Government revenue', num(fRow.total_revenue_rs_million), 'LKR million', Number(fY), 'government-fiscal-operations-annual', { note: prov(fRow).trim().replace(/[()]/g, ''), series: series(fiscal, 'year', 'total_revenue_rs_million') }),
   stat('Government spending', num(fRow.total_expenditure_rs_million), 'LKR million', Number(fY), 'government-fiscal-operations-annual', { series: series(fiscal, 'year', 'total_expenditure_rs_million') }),
   stat('Budget balance', num(fRow.overall_budget_balance_pct_gdp), '% of GDP', Number(fY), 'government-fiscal-operations-annual', { series: series(fiscal, 'year', 'overall_budget_balance_pct_gdp'), signed: true }),
-  stat('Central government debt', num(dRow.total_debt_pct_gdp), '% of GDP', Number(dY), 'central-government-debt-annual', { note: `${dY}${prov(dRow)}; Rs ${Math.round(num(dRow.total_debt_rs_million) / 1e6).toLocaleString('en')} trillion`, series: series(debt, 'year', 'total_debt_pct_gdp') }),
-  bars(`Tax revenue, ${rY}`, [['Indirect taxes', num(rRow.indirect_tax_rs_million)], ['Direct taxes', num(rRow.direct_tax_rs_million)], ['Non-tax revenue', num(rRow.non_tax_revenue_rs_million)]], 'LKR million', Number(rY), 'government-revenue-annual'),
+  stat('Central government debt', num(dRow.total_debt_pct_gdp), '% of GDP', Number(dY), 'central-government-debt-annual', { note: `${prov(dRow).trim().replace(/[()]/g, '')}${prov(dRow) ? '; ' : ''}Rs ${Math.round(num(dRow.total_debt_rs_million) / 1e6).toLocaleString('en')} trillion`, series: series(debt, 'year', 'total_debt_pct_gdp') }),
+  bars(`Revenue by type, ${rY}`, [['Indirect taxes', num(rRow.indirect_tax_rs_million)], ['Direct taxes', num(rRow.direct_tax_rs_million)], ['Non-tax revenue', num(rRow.non_tax_revenue_rs_million)]], 'LKR million', Number(rY), 'government-revenue-annual'),
 ]);
 
 // Economy

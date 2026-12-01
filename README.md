@@ -19,6 +19,13 @@ routes and lenses. It is a visualizer, not a game, and every number on it comes 
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td><img src="docs/images/ledger-realm.jpg" alt="The Ledger: population, GDP, the World Bank growth outlook, inflation, unemployment and the rupee, each with its history"></td>
+    <td><img src="docs/images/ledger-trade.jpg" alt="The Ledger's trade tab: exports, imports, top exports and who the government owes, by creditor"></td>
+  </tr>
+</table>
+
 <p align="center"><img src="docs/images/phone.jpg" width="300" alt="The map on a phone: the whole island with province names and city banners"></p>
 
 It is inspired by Andrej Karpathy’s [The United States as a strategy-game map](https://karpathy.ai/usaciv)
