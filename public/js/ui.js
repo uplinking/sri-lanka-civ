@@ -183,7 +183,7 @@ export function initUI(ctx) {
       <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>
       <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="3" fill="${color}"/>
       <text x="4" y="${Hh - 2}" class="sx">${x0}</text><text x="${W - 4}" y="${Hh - 2}" text-anchor="end" class="sx">${x1}</text>
-      <text x="${X(peak[0])}" y="${Y(peak[1]) - 5}" text-anchor="middle" class="sp">peak ${fmt(peak[1])} kt (${peak[0]})</text>
+      <text x="${Math.min(W - 4, Math.max(4, X(peak[0])))}" y="${Math.max(10, Y(peak[1]) - 5)}" text-anchor="${X(peak[0]) < W * 0.3 ? 'start' : X(peak[0]) > W * 0.7 ? 'end' : 'middle'}" class="sp">peak ${fmt(peak[1])} kt (${peak[0]})</text>
     </svg>`;
   }
 
