@@ -400,7 +400,8 @@ export function initUI(ctx) {
     else setLens('terrain');
     const c = p.get('city') && world.cities.find((k) => k.id === p.get('city'));
     const z = Number(p.get('z')) || 14;
-    if (c) { ctx.select({ type: 'city', city: c, hex: c.hex }); ctx.jumpToHex(c.hex, z); }
+    const quiet = p.get('panel') === '0'; // a framed view with no panel open, for share links and screenshots
+    if (c) { if (!quiet) ctx.select({ type: 'city', city: c, hex: c.hex }); ctx.jumpToHex(c.hex, z); }
     else if (p.get('hex')) { const i = Number(p.get('hex')); if (world.hexes.district[i] >= 0) { ctx.select({ type: 'hex', hex: i }); ctx.jumpToHex(i, z); } }
     if (p.get('about') != null) openModal(aboutHTML());
     if (p.get('almanac') != null) openModal(almanacHTML());
