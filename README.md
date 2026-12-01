@@ -49,6 +49,13 @@ It is inspired by Andrej Karpathy’s [The United States as a strategy-game map]
 - **Lenses.** Provinces, population density, population change 2012–2024, aged 60+, poverty, bank branches,
   informal work, unemployment, computer literacy, piped water, firewood cooking and elevation. Each legend
   says which level the figure exists at (hex, DSD, district or province) and cites its dataset.
+- **Ledger.** What a strategy save file would hold, from 28 national tables: the realm (population, GDP,
+  World Bank growth outlook, inflation, unemployment, the rupee), the treasury (revenue, spending, deficit, debt
+  since 1990, tax mix), the economy (output and jobs by sector), trade and relations (exports, imports, top
+  exports, who the government owes by creditor, remittances, work abroad, tourism), the stockpile (national tea,
+  rubber, coconut, paddy, fish, milk, eggs, herds), power (generation by source), people (births, deaths, health,
+  schools, mobile broadband, vehicles) and a chronicle of natural disasters. Every card has its history line and
+  dataset.
 - **Almanac.** Every dataset, with publisher, vintage, licence, what it is used for and the exact API call
   that fetched it.
 - **How this was made.** The API calls, the rules and the gaps.
@@ -78,6 +85,14 @@ It is inspired by Andrej Karpathy’s [The United States as a strategy-game map]
 | Sea routes and ferries | `sea-routes` | Eurostat searoute / OSM | 2026 | Drawn as given |
 | Expressways | `expressways` | OpenStreetMap | 2026 | Open lines solid, planned dashed |
 | Hospitals, schools per city | `hospitals`, `schools` | OpenStreetMap | 2026 | Counted per DSD by nearest GN centre |
+| Ledger: the realm | `vital-statistics`, `gdp-by-industry`, `worldbank-economic-outlook`, `ncpi-monthly`, `labour-force`, `exchange-rates-monthly` | DCS, Central Bank, World Bank | latest each | Latest value plus its history; World Bank forecasts drawn dashed |
+| Ledger: treasury | `government-fiscal-operations-annual`, `central-government-debt-annual`, `government-revenue-annual` | Central Bank | 1990–2025 | As published; provisional years marked |
+| Ledger: economy | `gdp-by-industry`, `employment-by-industry` | DCS | 2024 | Value added and jobs by sector |
+| Ledger: trade and relations | `merchandise-trade-category-annual`, `treasury-external-creditors`, `workers-remittances-monthly`, `foreign-employment-departures`, `tourism-activity`, `tourism-earnings-monthly` | Central Bank, Treasury, SLTDA via DCS | 2025 / 2026 Q2 | Full years only; creditor groups and totals kept apart from named creditors |
+| Ledger: stockpile | `crop-area-production`, `fisheries-production-capacity`, `livestock-production` | DCS | 2025 | National totals; not placed on the map |
+| Ledger: power | `energy-supply-consumption` | DCS | 2025 | Net generation by source |
+| Ledger: people | `vital-statistics`, `government-health-services`, `school-resources`, `school-examination-results`, `telecom-services`, `registered-motor-vehicles-annual` | DCS, Ministry sources | 2021–2025 | Latest year each table reports |
+| Chronicle | `natural-disaster-impacts` | DCS | 2022–2025 | People affected and deaths by hazard and year |
 | Poverty lens | `poverty-headcount-district` | Dept. of Census & Statistics | 2019 | HIES headcount ratio |
 | Informal work lens | `informal-sector-employment-district` | Dept. of Census & Statistics | 2025 | % of non-farm jobs |
 | Unemployment lens | `unemployment-by-province` | Dept. of Census & Statistics | 2025 | Province, both sexes |
@@ -89,7 +104,7 @@ The same rules are written into `public/data/world.json` (`rules`) and shown in 
 Where the API lacks something, the map leaves it out rather than pulling it from elsewhere:
 
 - **Tea, rubber, coconut, fisheries, livestock and minerals by district.** Those tables are national totals
-  only, so there are no plantation, fishing or gem resources.
+  only. They appear in the Ledger’s Stockpile, but there are no plantation, fishing or gem resources on the map.
 - **Output, income or GDP below national level.** Gold is bank branches, not money.
 - **Airports, railways, power stations and named reservoirs or dams.** None is a dataset yet.
 - **Where companies are.** `lk-companies` has a free-text `hq_city` for only 648 of its 2,536 Sri Lankan
@@ -131,7 +146,7 @@ The build script reads `DC_API_KEY` from the environment or from a git-ignored `
 
 The route used is recorded in `world.json`: `route`, plus `calls`, which lists every request. The app says
 which route built the copy you are looking at. **The deployed copy was built through the keyed `/v1` API**
-with a development key kept in the git-ignored `.env`: 23 calls to `/v1` and one to the GN index file (see
+with a development key kept in the git-ignored `.env`: 49 calls to `/v1` and one to the GN index file (see
 gaps). The key exists only on the build machine. It is not in the repository, in `world.json` or in the
 page.
 

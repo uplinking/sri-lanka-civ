@@ -644,6 +644,163 @@ const companies = { total: companyRows.length, withHq, placed: placedCount, unpl
 console.log(`  companies: ${companies.total} Sri Lankan, ${withHq} with an HQ city, ${placedCount} placed in ${hqs.length} clusters`);
 
 // ---------------------------------------------------------------------------------------------------------
+// 10b. The ledger: the national figures a strategy save file would hold (treasury, economy, trade, stockpile,
+//      power, people, chronicle). National tables only; nothing here is placed on the map.
+// ---------------------------------------------------------------------------------------------------------
+const L = { sections: [] };
+const latest = (list, key = 'year') => list.reduce((m, r) => (String(r[key]) > m ? String(r[key]) : m), '');
+const series = (list, xKey, yKey, scale = 1) => list.filter((r) => num(r[yKey]) != null).map((r) => [Number(String(r[xKey]).slice(0, 4)), round(num(r[yKey]) * scale, 3)]).sort((a, b) => a[0] - b[0]);
+const stat = (label, value, unit, year, dataset, extra = {}) => ({ kind: 'stat', label, value: value == null ? null : round(value, 3), unit, year, dataset, ...extra });
+const bars = (label, list, unit, year, dataset, extra = {}) => ({ kind: 'bars', label, unit, year, dataset, bars: list.map(([l, v]) => ({ label: l, value: round(v, 3) })), ...extra });
+const section = (id, title, blurb, items) => L.sections.push({ id, title, blurb, items: items.filter(Boolean) });
+
+// Realm
+const vital = await rows('vital-statistics');
+const vSeries = (m) => series(vital.filter((r) => r.metric === m), 'year', 'value');
+const vLatest = (m) => { const s = vSeries(m); return s[s.length - 1] || [null, null]; };
+const gdpInd = await rows('gdp-by-industry', { price_basis: 'current' });
+const gdpY = latest(gdpInd);
+const gdpRow = (id, y = gdpY) => num(gdpInd.find((r) => r.activity_id === id && r.year === y)?.value_rs_million);
+const wb = await rows('worldbank-economic-outlook');
+const wbEd = latest(wb, 'edition');
+const wbS = (m) => series(wb.filter((r) => r.edition === wbEd && r.metric === m), 'year', 'value');
+const ncpi = await rows('ncpi-monthly', { group: 'All items' });
+const ncpiLast = ncpi.filter((r) => num(r.year_on_year_pct) != null).sort((a, b) => a.period.localeCompare(b.period));
+const lf = await rows('labour-force');
+const usd = await rows('exchange-rates-monthly', { currency: 'usd', rate_kind: 'monthly_average' });
+const usdSorted = usd.sort((a, b) => a.period.localeCompare(b.period));
+const [popY, popV] = vLatest('Mid-year population');
+const lfLast = lf.sort((a, b) => a.year - b.year)[lf.length - 1];
+const wbYearNow = Number(wbEd.slice(0, 4));
+section('realm', 'The realm', 'Where the country stands: its people, its output and the price of its money.', [
+  stat('Mid-year population', popV * 1000, 'people', popY, 'vital-statistics', { series: vSeries('Mid-year population').map(([x, y]) => [x, y * 1000]) }),
+  stat('GDP at current prices', gdpRow('gdp'), 'LKR million', Number(gdpY), 'gdp-by-industry', { series: series(gdpInd.filter((r) => r.activity_id === 'gdp'), 'year', 'value_rs_million') }),
+  stat('Real GDP growth', wbS('real_gdp_growth').find(([x]) => x === wbYearNow - 1)?.[1], '%', wbYearNow - 1, 'worldbank-economic-outlook', { series: wbS('real_gdp_growth'), forecastFrom: wbYearNow, note: `World Bank, ${wbEd} edition; ${wbYearNow} onward are forecasts` }),
+  stat('Inflation (NCPI, year on year)', num(ncpiLast[ncpiLast.length - 1]?.year_on_year_pct), '%', ncpiLast[ncpiLast.length - 1]?.period, 'ncpi-monthly', { series: ncpiLast.map((r) => [Number(r.period.slice(0, 4)) + (Number(r.period.slice(5, 7)) - 1) / 12, num(r.year_on_year_pct)]) }),
+  stat('Unemployment rate', num(lfLast.unemployment_rate_pct), '%', Number(lfLast.year), 'labour-force', { series: series(lf, 'year', 'unemployment_rate_pct') }),
+  stat('Rupees per US dollar', num(usdSorted[usdSorted.length - 1].lkr_per_unit), 'LKR', usdSorted[usdSorted.length - 1].period, 'exchange-rates-monthly', { series: usdSorted.filter((r) => r.period.endsWith('-01')).map((r) => [Number(r.period.slice(0, 4)), num(r.lkr_per_unit)]) }),
+]);
+
+// Treasury
+const fiscal = await rows('government-fiscal-operations-annual');
+const debt = await rows('central-government-debt-annual');
+const rev = await rows('government-revenue-annual');
+const fY = latest(fiscal), dY = latest(debt), rY = latest(rev);
+const fRow = fiscal.find((r) => r.year === fY), dRow = debt.find((r) => r.year === dY), rRow = rev.find((r) => r.year === rY);
+const prov = (r) => (r?.provisional === 'true' ? ' (provisional)' : '');
+section('treasury', 'Treasury', 'The state’s income, its spending and what it owes.', [
+  stat('Government revenue', num(fRow.total_revenue_rs_million), 'LKR million', Number(fY), 'government-fiscal-operations-annual', { note: `${fY}${prov(fRow)}`, series: series(fiscal, 'year', 'total_revenue_rs_million') }),
+  stat('Government spending', num(fRow.total_expenditure_rs_million), 'LKR million', Number(fY), 'government-fiscal-operations-annual', { series: series(fiscal, 'year', 'total_expenditure_rs_million') }),
+  stat('Budget balance', num(fRow.overall_budget_balance_pct_gdp), '% of GDP', Number(fY), 'government-fiscal-operations-annual', { series: series(fiscal, 'year', 'overall_budget_balance_pct_gdp'), signed: true }),
+  stat('Central government debt', num(dRow.total_debt_pct_gdp), '% of GDP', Number(dY), 'central-government-debt-annual', { note: `${dY}${prov(dRow)}; Rs ${Math.round(num(dRow.total_debt_rs_million) / 1e6).toLocaleString('en')} trillion`, series: series(debt, 'year', 'total_debt_pct_gdp') }),
+  bars(`Tax revenue, ${rY}`, [['Indirect taxes', num(rRow.indirect_tax_rs_million)], ['Direct taxes', num(rRow.direct_tax_rs_million)], ['Non-tax revenue', num(rRow.non_tax_revenue_rs_million)]], 'LKR million', Number(rY), 'government-revenue-annual'),
+]);
+
+// Economy
+const comps = gdpInd.filter((r) => r.year === gdpY && r.series_kind === 'gva_component').map((r) => [r.activity, num(r.value_rs_million)]).sort((a, b) => b[1] - a[1]);
+const emp = await rows('employment-by-industry');
+const eY = latest(emp);
+const empBars = emp.filter((r) => r.year === eY).map((r) => [r.industry, num(r.employed)]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+section('economy', 'Economy', 'What the country makes and where people work.', [
+  bars(`Output by sector, ${gdpY}`, comps, 'LKR million', Number(gdpY), 'gdp-by-industry'),
+  bars(`Jobs by industry, ${eY}`, empBars, 'people', Number(eY), 'employment-by-industry'),
+]);
+
+// Trade & relations
+const trade = await rows('merchandise-trade-category-annual');
+const fullYears = [...new Set(trade.filter((r) => r.partial_year !== 'true').map((r) => r.year))].sort();
+const tY = fullYears[fullYears.length - 1];
+const tot = (flow, y = tY) => num(trade.find((r) => r.year === y && r.flow === flow && r.category_id === 'total')?.value_usd_million);
+const tSeries = (flow) => fullYears.map((y) => [Number(y), tot(flow, y)]).filter(([, v]) => v != null);
+const topExports = trade.filter((r) => r.year === tY && r.flow === 'exports' && r.category_level === '1').map((r) => [r.category, num(r.value_usd_million)]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+const cred = await rows('treasury-external-creditors', { metric: 'Outstanding debt' });
+const cP = latest(cred, 'period');
+const GROUPS = new Set(['Multilateral', 'Bilateral', 'Paris Club Countries', 'Non Paris Club Countries', 'Commercial', 'Total']);
+const credRows = cred.filter((r) => r.period === cP);
+const credBars = credRows.filter((r) => !GROUPS.has(r.subject) && num(r.value) != null).map((r) => [r.subject === 'ISBs' ? 'International sovereign bondholders' : r.subject, num(r.value)]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+const credTotal = num(credRows.find((r) => r.subject === 'Total')?.value);
+const remit = await rows('workers-remittances-monthly');
+const tourEarn = await rows('tourism-earnings-monthly');
+const annual = (list) => { const by = {}; const n = {}; for (const r of list) { const y = r.period.slice(0, 4); const v = num(r.value_usd_million); if (v == null) continue; by[y] = (by[y] || 0) + v; n[y] = (n[y] || 0) + 1; } return Object.entries(by).filter(([y]) => n[y] === 12).map(([y, v]) => [Number(y), round(v, 1)]).sort((a, b) => a[0] - b[0]); };
+const remitA = annual(remit), tourA = annual(tourEarn);
+const tourAct = await rows('tourism-activity', { metric: 'Tourist arrivals' });
+const arrivals = tourAct.filter((r) => r.category === 'All tourism' || r.category === 'Total').filter((r) => num(r.value) != null);
+const arrS = [...new Map(arrivals.sort((a, b) => (a.measurement_basis === 'As published' ? 1 : -1)).map((r) => [r.year, r])).values()].map((r) => [Number(r.year), num(r.value)]).sort((a, b) => a[0] - b[0]);
+const dep = await rows('foreign-employment-departures', { category: 'Total' });
+const depAll = dep.filter((r) => r.sex === 'All sexes' || r.sex === 'Not separately reported');
+const depS = [...new Map(depAll.map((r) => [r.year, num(r.value)])).entries()].map(([y, v]) => [Number(y), v]).sort((a, b) => a[0] - b[0]);
+section('trade', 'Trade and relations', 'What the island sells, who it owes, and the money its people send home.', [
+  stat('Merchandise exports', tot('exports'), 'USD million', Number(tY), 'merchandise-trade-category-annual', { series: tSeries('exports') }),
+  stat('Merchandise imports', tot('imports'), 'USD million', Number(tY), 'merchandise-trade-category-annual', { series: tSeries('imports') }),
+  bars(`Top exports, ${tY}`, topExports, 'USD million', Number(tY), 'merchandise-trade-category-annual'),
+  stat('External government debt', credTotal, 'USD million', cP, 'treasury-external-creditors', { note: `outstanding at ${cP}` }),
+  bars(`Who the government owes, ${cP}`, credBars, 'USD million', cP, 'treasury-external-creditors'),
+  remitA.length && stat('Workers’ remittances', remitA[remitA.length - 1][1], 'USD million', remitA[remitA.length - 1][0], 'workers-remittances-monthly', { series: remitA }),
+  depS.length && stat('Departures for work abroad', depS[depS.length - 1][1], 'people', depS[depS.length - 1][0], 'foreign-employment-departures', { series: depS }),
+  arrS.length && stat('Tourist arrivals', arrS[arrS.length - 1][1], 'people', arrS[arrS.length - 1][0], 'tourism-activity', { series: arrS }),
+  tourA.length && stat('Earnings from tourism', tourA[tourA.length - 1][1], 'USD million', tourA[tourA.length - 1][0], 'tourism-earnings-monthly', { series: tourA }),
+]);
+
+// Stockpile (national production; none of these are available by district)
+const crops = await rows('crop-area-production', { metric: 'Production' });
+const fish = await rows('fisheries-production-capacity', { metric: 'Fish production', category: 'Total' });
+const live = await rows('livestock-production');
+const cropStat = (crop, label) => { const s = series(crops.filter((r) => r.crop === crop), 'year', 'value'); const u = crops.find((r) => r.crop === crop)?.unit; return s.length ? stat(label, s[s.length - 1][1], u, s[s.length - 1][0], 'crop-area-production', { series: s }) : null; };
+const liveStat = (m, label) => { const s = series(live.filter((r) => r.metric === m), 'year', 'value'); const u = live.find((r) => r.metric === m)?.unit; return s.length ? stat(label, s[s.length - 1][1], u, s[s.length - 1][0], 'livestock-production', { series: s }) : null; };
+const fishS = series(fish, 'year', 'value');
+section('stockpile', 'Stockpile', 'National harvests and catches. The API has these for the whole country only, so they are not placed on the map.', [
+  cropStat('Tea', 'Tea'), cropStat('Rubber', 'Rubber'), cropStat('Coconut', 'Coconuts'), cropStat('Paddy', 'Paddy'),
+  fishS.length ? stat('Fish', fishS[fishS.length - 1][1], 'metric tonnes', fishS[fishS.length - 1][0], 'fisheries-production-capacity', { series: fishS }) : null,
+  liveStat('Milk production', 'Milk'), liveStat('Egg production', 'Eggs'), liveStat('Cattle', 'Cattle'), liveStat('Poultry', 'Poultry'),
+]);
+
+// Power
+const energy = await rows('energy-supply-consumption');
+const enY = latest(energy.filter((r) => r.metric === 'Net electricity generation'));
+const gen = (c, y = enY) => num(energy.find((r) => r.year === y && r.metric === 'Net electricity generation' && r.category === c)?.value);
+const genS = [...new Set(energy.map((r) => r.year))].sort().map((y) => [Number(y), gen('Total', y)]).filter(([, v]) => v != null);
+const petS = series(energy.filter((r) => r.metric === 'Refined petroleum imports'), 'year', 'value');
+section('power', 'Power', 'Where the island’s electricity comes from.', [
+  stat('Electricity generated', gen('Total'), 'GWh', Number(enY), 'energy-supply-consumption', { series: genS }),
+  bars(`Generation by source, ${enY}`, [['Hydro (CEB)', gen('CEB hydro')], ['Coal (CEB)', gen('CEB thermal coal')], ['Other renewables (private)', gen('Private other renewables')], ['Oil (CEB)', gen('CEB thermal oil')], ['Mini hydro (private)', gen('Private mini hydro')], ['Oil (private)', gen('Private thermal')], ['Wind (CEB)', gen('CEB wind')]].filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]), 'GWh', Number(enY), 'energy-supply-consumption'),
+  petS.length ? stat('Refined petroleum imports', petS[petS.length - 1][1], energy.find((r) => r.metric === 'Refined petroleum imports')?.unit, petS[petS.length - 1][0], 'energy-supply-consumption', { series: petS }) : null,
+]);
+
+// People
+const health = await rows('government-health-services');
+const hStat = (m, label) => { const s = series(health.filter((r) => r.metric === m), 'year', 'value'); return s.length ? stat(label, s[s.length - 1][1], health.find((r) => r.metric === m)?.unit, s[s.length - 1][0], 'government-health-services', { series: s }) : null; };
+const school = await rows('school-resources', { school_type: 'All reported types' });
+const sStat = (m, label) => { const s = series(school.filter((r) => r.metric === m), 'year', 'value'); return s.length ? stat(label, s[s.length - 1][1], school.find((r) => r.metric === m)?.unit, s[s.length - 1][0], 'school-resources', { series: s }) : null; };
+const exams = await rows('school-examination-results', { candidate_group: 'All candidates' });
+const uni = exams.filter((r) => r.metric === 'University qualification rate').sort((a, b) => a.year - b.year).pop();
+const tel = await rows('telecom-services');
+const telS = series(tel.filter((r) => r.service === 'Mobile broadband'), 'year', 'value');
+const veh = await rows('registered-motor-vehicles-annual', { category: 'total' });
+const vehS = series(veh, 'year', 'vehicles');
+const vit = (m, label, unit) => { const s = vSeries(m); return s.length ? stat(label, s[s.length - 1][1], unit, s[s.length - 1][0], 'vital-statistics', { series: s }) : null; };
+section('people', 'People', 'Births and deaths, health, schools and how people connect and move.', [
+  vit('Birth rate', 'Birth rate', 'per 1,000 people'), vit('Death rate', 'Death rate', 'per 1,000 people'),
+  vit('Infant mortality rate', 'Infant mortality', 'per 1,000 live births'), vit('Maternal mortality rate', 'Maternal mortality', 'per 100,000 live births'),
+  hStat('Doctors per 100,000 people', 'Doctors per 100,000'), hStat('Hospital beds per 100,000 people', 'Hospital beds per 100,000'),
+  sStat('Schools', 'Schools'), sStat('Pupils', 'Pupils'), sStat('Pupil–teacher ratio', 'Pupils per teacher'),
+  uni ? stat('A/L candidates qualifying for university', num(uni.value), '%', Number(uni.year), 'school-examination-results') : null,
+  telS.length ? stat('Mobile broadband subscriptions', telS[telS.length - 1][1], tel.find((r) => r.service === 'Mobile broadband')?.unit, telS[telS.length - 1][0], 'telecom-services', { series: telS }) : null,
+  vehS.length ? stat('Registered motor vehicles', vehS[vehS.length - 1][1], 'vehicles', vehS[vehS.length - 1][0], 'registered-motor-vehicles-annual', { series: vehS }) : null,
+]);
+
+// Chronicle: natural disasters, year by year
+const dis = await rows('natural-disaster-impacts');
+const events = {};
+for (const r of dis) {
+  const k = `${r.year}|${r.hazard}`; const v = num(r.value); if (v == null) continue;
+  events[k] ||= { year: Number(r.year), hazard: r.hazard, affected: null, deaths: null };
+  if (r.metric === 'People affected') events[k].affected = v; else if (r.metric === 'Deaths') events[k].deaths = v;
+}
+L.chronicle = { dataset: 'natural-disaster-impacts', events: Object.values(events).sort((a, b) => b.year - a.year || (b.affected || 0) - (a.affected || 0)) };
+L.datasets = [...new Set(L.sections.flatMap((s) => s.items.map((i) => i.dataset)).concat('natural-disaster-impacts'))];
+console.log(`  ledger: ${L.sections.length} sections, ${L.sections.reduce((a, s) => a + s.items.length, 0)} entries, ${L.chronicle.events.length} chronicle events`);
+
+// ---------------------------------------------------------------------------------------------------------
 // 11. Hex arrays and lenses
 // ---------------------------------------------------------------------------------------------------------
 const dsdIndex = [...dsds.keys()];
@@ -679,7 +836,7 @@ const out = {
     outline: d.polys.map((p) => simplify(toKm(p[0]), 0.3)),
   })),
   dsds: dsdIndex.map((id) => { const d = dsds.get(id); return { id, name: d.name, district: d.district, pop: d.pop, pop2012: d.pop2012 || null, area: round(d.area, 1), child: round(d.child, 1), older: round(d.older, 1), piped: round(d.piped, 1), firewood: round(d.firewood, 1), grid: round(d.grid, 1), gas: round(d.gas, 1), hhSize: round(d.hhSize, 2) }; }),
-  hexes, cities, wonders, resources, ports, expressways, seaRoutes, developments, hqs, companies,
+  hexes, cities, wonders, resources, ports, expressways, seaRoutes, developments, hqs, companies, ledger: L,
   years: { paddy: Number(paddyYear), banks: Number(bankYear), bankLabel, unemployment: Number(unempYear), poverty: 2019, buildings: 2024, census: 2024, literacy: 2024, informal: 2025 },
   rules: {
     terrain: 'Ground: the most common ESA WorldCover 2021 class among seven points in the hex (land-cover-grid, 0.05° cells). Relief: mean elevation of 19 SRTM samples ≥ 1,500 m is mountains; ≥ 500 m, or ≥ 350 m between the highest and lowest sample, is hills.',
@@ -720,6 +877,7 @@ const USED = [
   ['hospitals', 'Hospitals per city', { spatialLayer: 'hospitals' }],
   ['schools', 'Schools per city', { spatialLayer: 'schools' }],
 ];
+for (const id of L.datasets) if (!USED.some(([u]) => u === id)) USED.push([id, 'Ledger: ' + (L.sections.find((sec) => sec.items.some((i) => i.dataset === id))?.title || 'Chronicle')]);
 out.sources = [];
 for (const [id, usedFor, opts] of USED) {
   const m = await describe(id, opts || {});

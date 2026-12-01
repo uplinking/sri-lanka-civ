@@ -350,6 +350,7 @@ export function initUI(ctx) {
       ['Gold: bank branches by district', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/bank-branches-density/rows?geography_type=district&year=${world.years.banks}&metric=Bank%20branches"`],
       ['Great works: planned and ongoing developments', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/developments/features"`],
       ['Commerce: companies with their HQ city, sector and revenue', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/lk-companies/rows?country=Sri%20Lanka&fields=name,hq_city,sector_family,revenue_lkr,employees"`],
+      ['Ledger: who the government owes, by creditor', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/treasury-external-creditors/rows?metric=Outstanding%20debt&sort=-period"`],
       ['Wonders: national parks', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/parks/features?category=national_park"`],
       ['Terrain: land-cover cells around Kandy', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/land-cover-grid/features?bbox=80.5,7.2,80.8,7.4"`],
     ];
@@ -364,7 +365,7 @@ export function initUI(ctx) {
       <dl class="rules">${Object.entries(world.rules).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <h3>What the API does not have yet</h3>
       <ul class="gaps">
-        <li><b>Tea, rubber, coconut, fisheries and minerals by district.</b> The crop, fisheries and livestock tables are national totals, so there are no plantation, fishing or gem resources on the map.</li>
+        <li><b>Tea, rubber, coconut, fisheries and minerals by district.</b> The crop, fisheries and livestock tables are national totals. They are in the Ledger’s Stockpile, but there are no plantation, fishing or gem resources on the map.</li>
         <li><b>Output or income by district or province.</b> GDP is national only, so Gold is bank branches, not money.</li>
         <li><b>Airports, railways, power stations and named reservoirs.</b> None is a dataset yet, so they are not drawn.</li>
         <li><b>Elevation values.</b> The <code>hillshade</code> dataset points at public SRTM terrain tiles; the build reads those tiles directly.</li>
@@ -377,6 +378,64 @@ export function initUI(ctx) {
       <p>Map data from OpenStreetMap is © OpenStreetMap contributors (ODbL). Land cover © ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (CC BY 4.0). Elevation: NASA SRTM via AWS Terrain Tiles. Official statistics belong to their publishers, credited in the Almanac.</p>
       <p>Source code: <a href="https://github.com/uplinking/sri-lanka-civ" target="_blank" rel="noopener">github.com/uplinking/sri-lanka-civ</a>.</p>`;
   }
+
+  // ----- Ledger: the national figures a save file would hold
+  const unitFmt = (v, unit) => {
+    if (v == null) return '—';
+    if (unit === 'LKR million') return v >= 1e6 ? `Rs ${fmt(v / 1e6, 2)} tn` : v >= 1e3 ? `Rs ${fmt(v / 1e3, 0)} bn` : `Rs ${fmt(v)} m`;
+    if (unit === 'USD million') return v >= 1e3 ? `$${fmt(v / 1e3, 2)} bn` : `$${fmt(v, 0)} m`;
+    if (unit === '%' || unit === '% of GDP') return `${fmt(v, 1)}%`;
+    if (unit === 'LKR') return `Rs ${fmt(v, 2)}`;
+    if (v >= 1e6) return `${fmt(v / 1e6, 2)} M`;
+    return fmt(v, v < 100 && v % 1 ? 1 : 0);
+  };
+  const unitNote = (unit) => (['LKR million', 'USD million', '%', 'LKR'].includes(unit) ? '' : unit);
+  function line(series, { forecastFrom } = {}) {
+    if (!series || series.length < 2) return '';
+    const W = 260, Hh = 54, xs = series.map((p) => p[0]), ys = series.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), mn = Math.min(...ys), mx = Math.max(...ys), pad = (mx - mn) * 0.12 || Math.abs(mx) * 0.1 || 1, lo = mn - pad, hi = mx + pad;
+    const X = (x) => 3 + ((x - x0) / (x1 - x0 || 1)) * (W - 6), Y = (y) => Hh - 12 - ((y - lo) / (hi - lo || 1)) * (Hh - 18);
+    const past = series.filter(([x]) => !forecastFrom || x < forecastFrom), fut = forecastFrom ? series.filter(([x]) => x >= forecastFrom - 1) : [];
+    const pl = (pts) => pts.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ');
+    const zero = lo < 0 && hi > 0 ? `<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(255,255,255,.18)" stroke-dasharray="2 3"/>` : '';
+    return `<svg class="line" viewBox="0 0 ${W} ${Hh}">${zero}
+      <polyline points="${pl(past)}" fill="none" stroke="#f3d488" stroke-width="1.7" stroke-linejoin="round"/>
+      ${fut.length > 1 ? `<polyline points="${pl(fut)}" fill="none" stroke="#f3d488" stroke-width="1.5" stroke-dasharray="3 3" opacity=".75"/>` : ''}
+      <text x="3" y="${Hh - 1}" class="sx">${Math.floor(x0)}</text><text x="${W - 3}" y="${Hh - 1}" text-anchor="end" class="sx">${Math.floor(x1)}${forecastFrom ? ' (dashed: forecast)' : ''}</text></svg>`;
+  }
+  function ledgerItem(i) {
+    if (i.kind === 'bars') {
+      const max = Math.max(...i.bars.map((b) => b.value));
+      return `<div class="lg-card wide"><div class="lg-l">${esc(i.label)}</div>
+        ${i.bars.map((b) => `<div class="lg-bar"><span>${esc(b.label)}</span><i><b style="width:${(b.value / max) * 100}%"></b></i><em>${unitFmt(b.value, i.unit)}</em></div>`).join('')}
+        <div class="src">${unitNote(i.unit) ? `${esc(unitNote(i.unit))} · ` : ''}${cite(i.dataset)}</div></div>`;
+    }
+    return `<div class="lg-card"><div class="lg-l">${esc(i.label)}</div><div class="lg-v">${unitFmt(i.value, i.unit)}</div>
+      <div class="lg-u">${esc(unitNote(i.unit))}${unitNote(i.unit) ? ' · ' : ''}${esc(String(i.year ?? ''))}${i.note ? ` · ${esc(i.note)}` : ''}</div>
+      ${line(i.series, i)}<div class="src">${cite(i.dataset)}</div></div>`;
+  }
+  function ledgerHTML(tab) {
+    const Lg = world.ledger;
+    const tabs = [...Lg.sections.map((x) => [x.id, x.title]), ['chronicle', 'Chronicle']];
+    const cur = tabs.some(([id]) => id === tab) ? tab : tabs[0][0];
+    let body;
+    if (cur === 'chronicle') {
+      const ev = Lg.chronicle.events;
+      body = `<p class="lg-blurb">Natural disasters as reported each year: people affected and deaths, by hazard.</p>
+        <div class="chron">${ev.map((e) => `<div class="ev"><span class="ev-y">${e.year}</span><span class="ev-h">${esc(e.hazard)}</span><span class="ev-a">${e.affected != null ? `${fmt(e.affected)} affected` : ''}</span><span class="ev-d">${e.deaths != null ? `${fmt(e.deaths)} deaths` : ''}</span></div>`).join('')}</div>
+        <div class="src">${cite(Lg.chronicle.dataset)}</div>`;
+    } else {
+      const sec = Lg.sections.find((x) => x.id === cur);
+      body = `<p class="lg-blurb">${esc(sec.blurb)}</p><div class="lg-grid">${sec.items.map(ledgerItem).join('')}</div>`;
+    }
+    return `<div class="lg-head"><h2>Ledger</h2><span class="lg-sub">The state of the country as the API records it, ${esc(world.generated)}</span></div>
+      <div class="lg-tabs" role="tablist">${tabs.map(([id, t]) => `<button role="tab" class="lg-tab${id === cur ? ' on' : ''}" data-ledger="${id}">${esc(t)}</button>`).join('')}</div>${body}`;
+  }
+  $('#modal-body').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-ledger]');
+    if (t) $('#modal-body').innerHTML = ledgerHTML(t.dataset.ledger);
+  });
+  $('#btn-ledger').addEventListener('click', () => openModal(ledgerHTML()));
 
   $('#btn-almanac').addEventListener('click', () => openModal(almanacHTML()));
   $('#btn-about').addEventListener('click', () => openModal(aboutHTML()));
@@ -405,6 +464,7 @@ export function initUI(ctx) {
     else if (p.get('hex')) { const i = Number(p.get('hex')); if (world.hexes.district[i] >= 0) { ctx.select({ type: 'hex', hex: i }); ctx.jumpToHex(i, z); } }
     if (p.get('about') != null) openModal(aboutHTML());
     if (p.get('almanac') != null) openModal(almanacHTML());
+    if (p.get('ledger') != null) openModal(ledgerHTML(p.get('ledger') || undefined));
   }
 
   return { showSelection, hover, restoreFromHash };
