@@ -325,23 +325,6 @@ function render() {
     ctx.setLineDash([]);
   }
 
-  // 8b. Region names: provinces when zoomed out, districts in the middle range.
-  if (state.layers.names && !lensOn) {
-    const showProv = r < 6.5, showDist = r >= 6.5 && r < 40;
-    const list = showProv ? provinceLabels : showDist ? districtLabels : [];
-    const fs = showProv ? Math.max(11, Math.min(17, r * 2.6)) : Math.max(12, Math.min(26, r * 1.3));
-    ctx.font = `600 ${fs}px "Fraunces", serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const L of list) {
-      const [x, y] = toS(L.x, L.y);
-      if (x < -200 || y < -50 || x > W + 200 || y > Hh + 50) continue;
-      const text = (showProv ? L.name.replace(' ', '\u2009') : L.name).toUpperCase().split('').join('\u200a');
-      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(16,12,6,0.55)'; ctx.strokeText(text, x, y);
-      ctx.fillStyle = showProv ? 'rgba(255,244,214,0.82)' : 'rgba(255,244,214,0.62)';
-      ctx.fillText(text, x, y);
-    }
-  }
-
   // 9. Resources
   if (state.layers.resources && r >= 5) {
     for (const res of world.resources) {
@@ -398,8 +381,9 @@ function render() {
 
   };
   // 12. Cities, company headquarters, then banners on top
+  const bannerBoxes = [];
   if (state.layers.cities) {
-    const boxes = [];
+    const boxes = bannerBoxes;
     const sorted = [...world.cities].sort((a, b) => b.pop - a.pop);
     for (const c of sorted) {
       const [x, y] = toS(grid.cx(c.hex), grid.cy(c.hex));
@@ -416,6 +400,38 @@ function render() {
       if (box) boxes.push(box);
     }
   } else drawHQs();
+
+  // 12b. Region names: provinces when zoomed out, districts in the middle range. Drawn last, so nothing
+  // covers them, and moved to the nearest free spot so they never sit on a city banner or on each other.
+  if (state.layers.names && !lensOn) {
+    const showProv = r < 6.5, showDist = r >= 6.5 && r < 40;
+    const list = showProv ? provinceLabels : showDist ? districtLabels : [];
+    const fs = showProv ? Math.max(11, Math.min(17, r * 2.6)) : Math.max(12, Math.min(26, r * 1.3));
+    ctx.font = `600 ${fs}px "Fraunces", serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const taken = [...bannerBoxes];
+    const hit = (b) => taken.some((t) => !(b[2] < t[0] || b[0] > t[2] || b[3] < t[1] || b[1] > t[3]));
+    const offsets = [[0, 0]];
+    for (let k = 1; k <= 5; k++) for (const [dx, dy] of [[0, -1], [0, 1], [-0.5, -1], [0.5, -1], [-0.5, 1], [0.5, 1], [-1, 0], [1, 0]]) offsets.push([dx * k, dy * k]);
+    for (const L of list) {
+      const [x0, y0] = toS(L.x, L.y);
+      if (x0 < -200 || y0 < -50 || x0 > W + 200 || y0 > Hh + 50) continue;
+      const text = (showProv ? L.name.replace(' ', '\u2009') : L.name).toUpperCase().split('').join('\u200a');
+      const tw = ctx.measureText(text).width, th = fs * 1.1;
+      let spot = null;
+      for (const [dx, dy] of offsets) {
+        const x = x0 + dx * tw * 0.5, y = y0 + dy * th * 1.1;
+        const box = [x - tw / 2 - 3, y - th / 2, x + tw / 2 + 3, y + th / 2];
+        if (!hit(box)) { spot = [x, y, box]; break; }
+      }
+      if (!spot) continue;
+      const [x, y, box] = spot;
+      taken.push(box);
+      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(16,12,6,0.6)'; ctx.strokeText(text, x, y);
+      ctx.fillStyle = showProv ? 'rgba(255,244,214,0.88)' : 'rgba(255,244,214,0.7)';
+      ctx.fillText(text, x, y);
+    }
+  }
 
   // 13. Selection and hover
   const sel = state.selected;

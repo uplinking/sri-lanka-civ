@@ -274,7 +274,16 @@ for (const dist of districts) {
   const best = [...dsds.values()].filter((d) => d.district === dist.name).sort((a, b) => b.density - a.density)[0];
   if (best) cityIds.add(best.id);
 }
-const shortName = (name) => name
+// Divisions whose administrative name readers will not recognise, mapped to the well-known town that is the
+// division's seat. Only certain cases are listed; the panel keeps the division's official name as a subtitle.
+const KNOWN_TOWN = {
+  'Nuwaragam Palatha East': 'Anuradhapura', Thamankaduwa: 'Polonnaruwa', 'Manmunai North': 'Batticaloa',
+  Karachchi: 'Kilinochchi', Udapalatha: 'Gampola', 'Manmunai South & Eruvil pattu': 'Kaluwanchikudy',
+  'Kalmunai North Sub': 'Kalmunai North',
+};
+const shortName = (name) => (KNOWN_TOWN[name] || name)
+  .replace(/^.*\(([^)]+)\)\s*$/, '$1') // "Vadamaradchi North (Point Pedro)" → "Point Pedro"
+  .replace(/\s+Town$/i, '')
   .replace(/\s+Four Gravets.*$/i, '')
   .replace(/\s+Town (and|&) Gravets$/i, '')
   .replace(/\s+MC$/i, '')
@@ -676,7 +685,7 @@ const out = {
     terrain: 'Ground: the most common ESA WorldCover 2021 class among seven points in the hex (land-cover-grid, 0.05° cells). Relief: mean elevation of 19 SRTM samples ≥ 1,500 m is mountains; ≥ 500 m, or ≥ 350 m between the highest and lowest sample, is hills.',
     land: 'A hex is land when at least three of seven sample points fall inside a district boundary, or when a GN division’s centre falls in it.',
     population: 'Each GN division (Census 2024) counts in the hex that holds its centre point. The density and growth lenses show the GN division whose centre is nearest the hex centre.',
-    cities: `A Divisional Secretariat Division (DSD) is a city when its 2024 density is at least ${CITY_DENSITY.toLocaleString('en')} people per km²; each district also gets its densest DSD. The city sits on the hex with most of that DSD’s people. Size: 4 dots ≥ 200,000 people, 3 ≥ 120,000, 2 ≥ 70,000.`,
+    cities: `A Divisional Secretariat Division (DSD) is a city, labelled with its well-known town where the DSD is that town’s seat, when its 2024 density is at least ${CITY_DENSITY.toLocaleString('en')} people per km²; each district also gets its densest DSD. The city sits on the hex with most of that DSD’s people. Size: 4 dots ≥ 200,000 people, 3 ≥ 120,000, 2 ≥ 70,000.`,
     yields: 'District yields. Food: paddy production (thousand tonnes, both seasons). Production: new buildings completed. Gold: bank branches. Science: computer literacy (% of people aged 5+). Culture: historic sites and museums mapped in OpenStreetMap.',
     rice: `One rice sheaf per ${(RICE_T * 1000).toLocaleString('en')} t of the district’s paddy, placed on cropland hexes first and then the lowest-lying ones. The count is real; the spots within a district are schematic.`,
     wonders: 'Every national park (blocks of one park merged), and every historic site in OpenStreetMap (archaeological site, ruins, monument, fort or castle) that carries a Wikipedia link.',
