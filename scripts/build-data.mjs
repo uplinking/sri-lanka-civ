@@ -591,6 +591,49 @@ for (const r of paddy) {
   paddySeasons[i][r.year] = (paddySeasons[i][r.year] || 0) + 1;
 }
 
+// Company headquarters (the API's `lk-companies`, CC BY 4.0). Rule: a Sri Lankan company with an `hq_city` is
+// placed when that name matches a DSD (as named or shortened) or a GN division (the most populous one with that
+// name); otherwise it is counted as unplaced. Companies at the same hex form one headquarters cluster.
+const companyRows = await rows('lk-companies', { country: 'Sri Lanka', fields: 'company_id,name,hq_city,sector_family,primary_sector,revenue_lkr,revenue_year,revenue_may_include_overseas,employees,listed,cse_symbol,is_group_head,group_name' });
+const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+const dsdByName = new Map();
+for (const d of dsds.values()) { dsdByName.set(norm(d.name), d); dsdByName.set(norm(shortName(d.name)), d); }
+const gnByName = new Map();
+for (const g of gns) { const k = norm(g.name); if (!gnByName.has(k) || g.pop > gnByName.get(k).pop) gnByName.set(k, g); }
+const HQ_ALIAS = { dehiwalamountlavinia: 'dehiwala', srijayawardenepurakotte: 'srijayawardanapurakotte', kotte: 'srijayawardanapurakotte' };
+const cityHexByDsd = new Map(cities.map((c) => [c.id, c.hex]));
+const hqClusters = new Map();
+let placedCount = 0, withHq = 0;
+for (const r of companyRows) {
+  if (!r.hq_city) continue;
+  withHq++;
+  let k = norm(r.hq_city); k = HQ_ALIAS[k] || k;
+  let hex = -1, place = null, how = null;
+  const d = dsdByName.get(k);
+  if (d) { hex = cityHexByDsd.get(d.id) ?? bestHexOfDsd.get(d.id)?.i ?? -1; place = shortName(d.name); how = 'DSD'; }
+  else if (gnByName.has(k)) { const g = gnByName.get(k); hex = hexOf(g.lng, g.lat); place = g.name; how = 'GN division'; }
+  if (hex < 0) continue;
+  placedCount++;
+  const c = hqClusters.get(hex) || { hex, place, names: new Set(), count: 0, revenueLkr: 0, revenueN: 0, employees: 0, listed: 0, sectors: {}, top: [] };
+  c.names.add(r.hq_city); c.count++;
+  const rev = num(r.revenue_lkr);
+  if (rev != null) { c.revenueLkr += rev; c.revenueN++; }
+  if (num(r.employees) != null) c.employees += num(r.employees);
+  if (r.listed === 'true' || r.listed === '1') c.listed++;
+  const fam = r.sector_family || 'unclassified';
+  c.sectors[fam] = (c.sectors[fam] || 0) + 1;
+  c.top.push({ name: r.name, sector: r.primary_sector || r.sector_family || null, revenueLkr: rev, revenueYear: num(r.revenue_year), overseas: r.revenue_may_include_overseas === 'true', employees: num(r.employees), listed: r.listed === 'true' || r.listed === '1', cse: r.cse_symbol || null, group: r.group_name || null });
+  hqClusters.set(hex, c);
+}
+const hqs = [...hqClusters.values()].map((c) => ({
+  hex: c.hex, place: c.place, hqNames: [...c.names].sort(), count: c.count, listed: c.listed,
+  revenueLkr: c.revenueN ? Math.round(c.revenueLkr) : null, revenueN: c.revenueN, employees: c.employees || null,
+  sectors: Object.entries(c.sectors).sort((a, b) => b[1] - a[1]),
+  top: c.top.sort((a, b) => (b.revenueLkr ?? -1) - (a.revenueLkr ?? -1)).slice(0, 8),
+})).sort((a, b) => b.count - a.count);
+const companies = { total: companyRows.length, withHq, placed: placedCount, unplaced: withHq - placedCount, clusters: hqs.length };
+console.log(`  companies: ${companies.total} Sri Lankan, ${withHq} with an HQ city, ${placedCount} placed in ${hqs.length} clusters`);
+
 // ---------------------------------------------------------------------------------------------------------
 // 11. Hex arrays and lenses
 // ---------------------------------------------------------------------------------------------------------
@@ -627,7 +670,7 @@ const out = {
     outline: d.polys.map((p) => simplify(toKm(p[0]), 0.3)),
   })),
   dsds: dsdIndex.map((id) => { const d = dsds.get(id); return { id, name: d.name, district: d.district, pop: d.pop, pop2012: d.pop2012 || null, area: round(d.area, 1), child: round(d.child, 1), older: round(d.older, 1), piped: round(d.piped, 1), firewood: round(d.firewood, 1), grid: round(d.grid, 1), gas: round(d.gas, 1), hhSize: round(d.hhSize, 2) }; }),
-  hexes, cities, wonders, resources, ports, expressways, seaRoutes, developments,
+  hexes, cities, wonders, resources, ports, expressways, seaRoutes, developments, hqs, companies,
   years: { paddy: Number(paddyYear), banks: Number(bankYear), bankLabel, unemployment: Number(unempYear), poverty: 2019, buildings: 2024, census: 2024, literacy: 2024, informal: 2025 },
   rules: {
     terrain: 'Ground: the most common ESA WorldCover 2021 class among seven points in the hex (land-cover-grid, 0.05° cells). Relief: mean elevation of 19 SRTM samples ≥ 1,500 m is mountains; ≥ 500 m, or ≥ 350 m between the highest and lowest sample, is hills.',
@@ -637,6 +680,7 @@ const out = {
     yields: 'District yields. Food: paddy production (thousand tonnes, both seasons). Production: new buildings completed. Gold: bank branches. Science: computer literacy (% of people aged 5+). Culture: historic sites and museums mapped in OpenStreetMap.',
     rice: `One rice sheaf per ${(RICE_T * 1000).toLocaleString('en')} t of the district’s paddy, placed on cropland hexes first and then the lowest-lying ones. The count is real; the spots within a district are schematic.`,
     wonders: 'Every national park (blocks of one park merged), and every historic site in OpenStreetMap (archaeological site, ruins, monument, fort or castle) that carries a Wikipedia link.',
+    companies: 'A Sri Lankan company in lk-companies is placed when its hq_city matches a DSD or GN division name. Only companies with a recorded HQ city appear, so clusters show where recorded headquarters are, not all business activity.',
     ports: 'Total cargo handled in the latest year each port reports. Colombo and Kankesanthurai sit where the API’s sea routes begin and end; Galle, Hambantota and Trincomalee on the coast of the DSD that carries their name.',
   },
 };
@@ -663,6 +707,7 @@ const USED = [
   ['waterfalls', 'Waterfall resources', { spatialLayer: 'waterfalls' }],
   ['boi-zones', 'Industry resources (BOI zones)', { spatialLayer: 'boi-zones' }],
   ['developments', 'Great works in progress: planned and ongoing developments', { spatialLayer: 'developments' }],
+  ['lk-companies', 'Company headquarters: clusters, top companies by revenue, sector mix'],
   ['hospitals', 'Hospitals per city', { spatialLayer: 'hospitals' }],
   ['schools', 'Schools per city', { spatialLayer: 'schools' }],
 ];

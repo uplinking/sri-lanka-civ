@@ -2,7 +2,7 @@
 // from the developing-country.org API into data/world.json.
 import { makeGrid } from './hex.js';
 import { Camera } from './camera.js';
-import { hexColor, drawGround, drawRelief, drawSettlement, drawCity, drawWonder, drawResource, drawAnchor, drawWork, PROVINCE_COLORS, rgb, mix, TERRAIN } from './art.js';
+import { hexColor, drawGround, drawRelief, drawSettlement, drawCity, drawWonder, drawResource, drawAnchor, drawWork, drawHQ, PROVINCE_COLORS, rgb, mix, TERRAIN } from './art.js';
 import { makeLenses, lensColor, ramp } from './lenses.js';
 import { initUI } from './ui.js';
 
@@ -33,7 +33,7 @@ const proj = (lng, lat) => [(lng - P.west) * P.kx + P.pad, (P.north - lat) * P.k
 const lenses = makeLenses(world);
 const state = {
   lens: 'terrain',
-  layers: { cities: true, wonders: true, resources: true, works: true, roads: true, sea: true, grid: true, names: true },
+  layers: { cities: true, wonders: true, resources: true, works: true, hqs: true, roads: true, sea: true, grid: true, names: true },
   selected: null, // { type: 'hex'|'city'|'wonder'|'port'|'resource', ... }
   hover: -1,
 };
@@ -70,6 +70,7 @@ for (const r of world.resources) { if (!resByHex.has(r.hex)) resByHex.set(r.hex,
 for (const w of world.wonders) [w.x, w.y] = proj(w.lng, w.lat);
 for (const r of world.resources) if (r.lng != null) [r.x, r.y] = proj(r.lng, r.lat);
 world.developments ||= [];
+world.hqs ||= [];
 for (const d of world.developments) [d.x, d.y] = proj(d.lng, d.lat);
 
 // Region label anchors: the mean hex centre of each district and province.
@@ -159,6 +160,7 @@ function render() {
   for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) visible.push(row * grid.cols + col);
   const toS = (x, y) => [(x - cam.x) * s + W / 2, (y - cam.y) * s + Hh / 2];
 
+  for (const q of world.hqs) q._xy = null;
   // 1. Fills
   for (const i of visible) {
     const [x, y] = toS(grid.cx(i), grid.cy(i));
@@ -381,7 +383,21 @@ function render() {
     }
   }
 
-  // 12. Cities and their banners
+  const drawHQs = () => {
+  if (state.layers.hqs && r >= 3.5) {
+    for (const q of world.hqs) {
+      if (r < 8 && q.count < 5) continue;
+      const [cx, cy] = toS(grid.cx(q.hex), grid.cy(q.hex));
+      const x = cx + r * 0.62, y = cy + r * 0.05;
+      if (x < -30 || y < -30 || x > W + 30 || y > Hh + 30) continue;
+      const sz = Math.max(7, Math.min(18, r * 0.4)) * (q.count >= 100 ? 1.4 : q.count >= 10 ? 1.15 : 1);
+      drawHQ(ctx, x, y, sz, q.count);
+      q._xy = [x, y, sz];
+    }
+  }
+
+  };
+  // 12. Cities, company headquarters, then banners on top
   if (state.layers.cities) {
     const boxes = [];
     const sorted = [...world.cities].sort((a, b) => b.pop - a.pop);
@@ -392,13 +408,14 @@ function render() {
       if (r >= 6) drawCity(ctx, x, y + r * 0.1, r * 1.05, c.size, col);
       else { ctx.fillStyle = col; ctx.strokeStyle = '#1b130c'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, 1.6 + c.size * 0.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     }
+    drawHQs();
     for (const c of sorted) {
       const [x, y] = toS(grid.cx(c.hex), grid.cy(c.hex));
       if (x < -80 || y < -40 || x > W + 80 || y > Hh + 40) continue;
       const box = cityBanner(c, x, y - Math.max(10, r * 0.95), boxes, r);
       if (box) boxes.push(box);
     }
-  }
+  } else drawHQs();
 
   // 13. Selection and hover
   const sel = state.selected;
@@ -537,6 +554,9 @@ function pick(sx, sy) {
   if (state.layers.wonders) {
     const sz = Math.max(7, Math.min(16, r * 0.38));
     for (const w of world.wonders) { const [x, y] = toS(w.x, w.y); if (Math.hypot(sx - x, sy - y) <= sz + 3) return select({ type: 'wonder', wonder: w, hex: w.hex }); }
+  }
+  if (state.layers.hqs) {
+    for (const q of world.hqs) { if (!q._xy) continue; const [x, y, sz] = q._xy; if (Math.abs(sx - x) <= sz && sy >= y - sz * 0.9 && sy <= y + sz * 1.5) return select({ type: 'hq', hq: q, hex: q.hex }); }
   }
   if (state.layers.works && r >= 3.5) {
     const sz = Math.max(5.5, Math.min(13, r * 0.32));

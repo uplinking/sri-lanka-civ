@@ -268,3 +268,25 @@ function hexBadge(ctx, x, y, s) {
   for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k - Math.PI / 6; const px = x + s * Math.cos(a), py = y + s * Math.sin(a); if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
   ctx.closePath();
 }
+
+// Company headquarters: a cluster of glass towers on a dark plinth, with the count on a tag.
+export function drawHQ(ctx, x, y, s, count) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,10,20,0.4)'; ctx.beginPath(); ctx.ellipse(x + s * 0.1, y + s * 0.62, s * 0.95, s * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  const towers = [[-0.5, 0.75, 0.32], [0, 1.25, 0.36], [0.48, 0.95, 0.32]];
+  for (const [ox, h, w] of towers) {
+    const bx = x + ox * s, top = y + s * 0.55 - h * s;
+    ctx.fillStyle = '#5d7fa6'; ctx.fillRect(bx - w * s / 2, top, w * s, h * s);
+    ctx.fillStyle = '#86a8cf'; ctx.fillRect(bx - w * s / 2, top, w * s * 0.45, h * s);
+    ctx.fillStyle = 'rgba(255,240,190,0.85)';
+    for (let k = 0.18; k < h - 0.1; k += 0.22) ctx.fillRect(bx - w * s * 0.3, top + k * s, w * s * 0.6, Math.max(1, s * 0.05));
+    ctx.strokeStyle = '#1b2433'; ctx.lineWidth = Math.max(1, s * 0.06); ctx.strokeRect(bx - w * s / 2, top, w * s, h * s);
+  }
+  const label = String(count);
+  ctx.font = `700 ${Math.max(9, s * 0.62)}px "IBM Plex Sans", sans-serif`;
+  const tw = ctx.measureText(label).width + s * 0.5, th = Math.max(12, s * 0.8);
+  ctx.fillStyle = '#1b2433'; ctx.strokeStyle = '#9cc3ee'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - tw / 2, y + s * 0.62, tw, th, th / 2) : ctx.rect(x - tw / 2, y + s * 0.62, tw, th); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e3f0ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + s * 0.62 + th / 2 + 0.5);
+  ctx.restore();
+}

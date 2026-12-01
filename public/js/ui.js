@@ -16,6 +16,7 @@ export const ICON = {
   gold: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v4c0 1.7 3.1 3 7 3s7-1.3 7-3V7c0 1.7-3.1 3-7 3S5 8.7 5 7z" opacity=".85"/><path d="M5 12v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4c0 1.7-3.1 3-7 3s-7-1.3-7-3z" opacity=".7"/></svg>',
   science: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="1.5"/><rect x="5.2" y="6.6" width="13.6" height="7.8" fill="#10202a"/><path d="M8 19.5h8l-1-3H9z"/></svg>',
   culture: '<svg viewBox="0 0 24 24"><path d="M4 20h16v-1.6H4z"/><path d="M6 18.4h12l-.8-2H6.8z"/><path d="M7 16.4a5 5 0 0 1 10 0z"/><path d="M11 10.6h2l-.3-1.4h-1.4z"/><path d="M11.3 9.2 12 3l.7 6.2z"/></svg>',
+  commerce: '<svg viewBox="0 0 24 24"><path d="M3 21V9h5v12zM9.5 21V3h5v18zM16 21v-9h5v9z"/></svg>',
   wonder: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.4 6.2 6.6.4-5.1 4.2 1.7 6.4L12 16.2l-5.6 3.5 1.7-6.4L3 9.1l6.6-.4z"/></svg>',
 };
 
@@ -44,18 +45,20 @@ export function initUI(ctx) {
 
   // ----- Top bar yields
   $('#yields').innerHTML = YIELDS.map((y) => `<button class="yield y-${y.key}" data-y="${y.key}" title="${esc(y.title)}"><span class="ico">${ICON[y.key]}</span><span class="v">${y.value}</span><span class="l">${y.label}</span></button>`).join('')
+    + `<button class="yield y-commerce" data-y="commerce" title="Company headquarters placed on the map (lk-companies)"><span class="ico">${ICON.commerce}</span><span class="v">${fmt(world.companies?.placed ?? 0)}</span><span class="l">HQs</span></button>`
     + `<button class="yield y-wonder" data-y="wonders" title="Wonders: national parks and Wikipedia-listed historic sites"><span class="ico">${ICON.wonder}</span><span class="v">${totals.wonders}</span><span class="l">Wonders</span></button>`;
   $('#yields').addEventListener('click', (e) => {
     const b = e.target.closest('.yield');
     if (!b) return;
     if (b.dataset.y === 'wonders') return showWonderList();
+    if (b.dataset.y === 'commerce') return showHQList();
     showLeaderboard(YIELDS.find((y) => y.key === b.dataset.y));
   });
 
   // ----- Lens picker and layers
   const groups = [...new Set(lenses.map((l) => l.group))];
   $('#lens-list').innerHTML = groups.map((g) => `<div class="lens-group"><div class="lens-group-h">${esc(g)}</div>${lenses.filter((l) => l.group === g).map((l) => `<button class="lens" data-lens="${l.id}">${esc(l.label)}</button>`).join('')}</div>`).join('');
-  const LAYERS = [['cities', 'Cities'], ['wonders', 'Wonders'], ['resources', 'Resources'], ['works', 'Great works'], ['roads', 'Expressways'], ['sea', 'Ports & sea routes'], ['names', 'Region names'], ['grid', 'Hex grid']];
+  const LAYERS = [['cities', 'Cities'], ['wonders', 'Wonders'], ['resources', 'Resources'], ['works', 'Great works'], ['hqs', 'Company HQs'], ['roads', 'Expressways'], ['sea', 'Ports & sea routes'], ['names', 'Region names'], ['grid', 'Hex grid']];
   $('#layer-list').innerHTML = LAYERS.map(([k, label]) => `<label class="layer"><input type="checkbox" data-layer="${k}" ${state.layers[k] ? 'checked' : ''}> ${label}</label>`).join('');
   $('#lens-list').addEventListener('click', (e) => { const b = e.target.closest('.lens'); if (b) setLens(b.dataset.lens); });
   $('#layer-list').addEventListener('change', (e) => { const k = e.target.dataset.layer; if (k) ctx.setLayer(k, e.target.checked); writeHash(); });
@@ -131,6 +134,7 @@ export function initUI(ctx) {
       <h3>Services mapped nearby</h3>
       <div class="stats two">${stat('Hospitals', fmt(c.hospitals))}${stat('Schools', fmt(c.schools))}</div>
       <div class="src">${cite('hospitals', 'OpenStreetMap')} · ${cite('schools', 'OpenStreetMap')} · counted by nearest GN division</div>
+      ${(() => { const q = world.hqs.find((h) => h.hex === c.hex); return q ? `<h3>Company headquarters here</h3>${hqBody(q)}` : ''; })()}
       <h3>${esc(c.district)} District yields</h3>
       ${yieldRow(d)}<button class="chip more" data-district="${esc(d.name)}">Open ${esc(d.name)} District, with paddy since 1979 →</button>
       <div class="src">${YIELDS.slice(1).map((y) => cite(y.dataset)).join(' · ')}</div>
@@ -236,6 +240,32 @@ export function initUI(ctx) {
       <p class="rule">Planned and ongoing projects compiled in the API’s <code>developments</code> dataset from government and project sources. Dates and costs are as announced.</p>`;
   }
 
+  const lkr = (v) => (v == null ? '—' : v >= 1e12 ? `Rs ${fmt(v / 1e12, 2)} tn` : v >= 1e9 ? `Rs ${fmt(v / 1e9, 1)} bn` : v >= 1e6 ? `Rs ${fmt(v / 1e6, 0)} m` : `Rs ${fmt(v)}`);
+  const SECTOR_COLORS = ['#e0a43a', '#5aa6c8', '#c88ad8', '#7fb07a', '#d9794a', '#e9c25a', '#6fb7e6', '#b45f8f', '#9fcf5e', '#c0564b', '#8a9aa8'];
+  function hqBody(q) {
+    const total = q.sectors.reduce((a, [, n]) => a + n, 0);
+    const sectorBar = `<div class="ages">${q.sectors.map(([f, n], k) => `<i style="flex:${n};background:${SECTOR_COLORS[k % SECTOR_COLORS.length]}" title="${esc(f)} ${n}"></i>`).join('')}</div>
+      <div class="ages-l wrap">${q.sectors.slice(0, 8).map(([f, n], k) => `<span><b style="background:${SECTOR_COLORS[k % SECTOR_COLORS.length]}"></b>${esc(f.replace(/-/g, ' '))} ${n}</span>`).join('')}</div>`;
+    const tops = q.top.map((c) => `<div class="co"><div class="co-n">${esc(c.name)}${c.listed ? ` <span class="tag">CSE${c.cse ? ` ${esc(c.cse)}` : ''}</span>` : ''}</div>
+      <div class="co-m">${esc((c.sector || '').replace(/-/g, ' '))}${c.group ? ` · ${esc(c.group)}` : ''}</div>
+      <div class="co-v">${c.revenueLkr != null ? `${lkr(c.revenueLkr)}${c.revenueYear ? ` <small>(${c.revenueYear}${c.overseas ? ', may include overseas' : ''})</small>` : ''}` : '<small>revenue not reported</small>'}${c.employees ? ` · ${fmt(c.employees)} staff` : ''}</div></div>`).join('');
+    return `<div class="stats">${stat('Headquarters', fmt(q.count))}${stat('Listed on CSE', fmt(q.listed))}${stat('Revenue reported', lkr(q.revenueLkr), `${fmt(q.revenueN)} of ${fmt(q.count)} companies`)}${stat('Staff reported', fmt(q.employees))}</div>
+      <h3>Sector mix</h3>${sectorBar}
+      <h3>Largest by reported revenue</h3><div class="cos">${tops}</div>
+      <div class="src">${cite('lk-companies', 'CC BY 4.0')} · HQ ${q.hqNames.length > 1 ? 'cities' : 'city'} as recorded: ${q.hqNames.map(esc).join(', ')}</div>
+      <p class="rule"><b>Caveat:</b> ${esc(world.rules.companies)} ${fmt(world.companies.withHq)} of ${fmt(world.companies.total)} Sri Lankan companies in the dataset have an HQ city; ${fmt(world.companies.placed)} are placed and ${fmt(world.companies.unplaced)} did not match a place name.</p>`;
+  }
+  function hqHTML(q) {
+    return `<div class="kicker"><span class="ico inline y-commerce">${ICON.commerce}</span>Company headquarters</div><h2>${esc(q.place)}</h2>${hqBody(q)}`;
+  }
+  function showHQList() {
+    const list = world.hqs.slice(0, 30);
+    const max = list[0]?.count || 1;
+    openPanel(`<div class="kicker"><span class="ico inline y-commerce">${ICON.commerce}</span>Commerce</div><h2>Where companies are headquartered</h2>
+      <div class="board">${list.map((q, k) => `<button class="brow" data-hq="${q.hex}"><span class="rank">${k + 1}</span><span class="bn">${esc(q.place)}</span><span class="bt"><i style="width:${(q.count / max) * 100}%"></i></span><span class="bv">${fmt(q.count)}</span></button>`).join('')}</div>
+      <div class="src">${cite('lk-companies', 'CC BY 4.0')}</div><p class="rule">${esc(world.rules.companies)}</p>`);
+  }
+
   function showLeaderboard(y) {
     const rows = [...D].filter((d) => d[y.col] != null).sort((a, b) => b[y.col] - a[y.col]);
     const max = Math.max(...rows.map((d) => d[y.col]));
@@ -251,12 +281,13 @@ export function initUI(ctx) {
   }
 
   $('#panel-body').addEventListener('click', (e) => {
-    const t = e.target.closest('[data-city],[data-district],[data-wonder],[data-port]');
+    const t = e.target.closest('[data-city],[data-district],[data-wonder],[data-port],[data-hq]');
     if (!t) return;
     e.preventDefault();
     if (t.dataset.city) { const c = world.cities.find((k) => k.id === t.dataset.city); ctx.select({ type: 'city', city: c, hex: c.hex }); ctx.flyToHex(c.hex); }
     else if (t.dataset.district) { const d = distByName(t.dataset.district); openPanel(districtHTML(d)); }
     else if (t.dataset.wonder) { const w = world.wonders.find((k) => k.name === t.dataset.wonder); ctx.select({ type: 'wonder', wonder: w, hex: w.hex }); ctx.flyToHex(w.hex, 12); }
+    else if (t.dataset.hq) { const q = world.hqs.find((k) => String(k.hex) === t.dataset.hq); ctx.select({ type: 'hq', hq: q, hex: q.hex }); ctx.flyToHex(q.hex, 18); }
     else if (t.dataset.port) { const p = world.ports.find((k) => k.name === t.dataset.port); openPanel(portHTML(p)); }
   });
 
@@ -266,6 +297,7 @@ export function initUI(ctx) {
     else if (sel.type === 'wonder') openPanel(wonderHTML(sel.wonder));
     else if (sel.type === 'resource') openPanel(resourceHTML(sel.resource));
     else if (sel.type === 'work') openPanel(workHTML(sel.work));
+    else if (sel.type === 'hq') { const c = world.cities.find((k) => k.hex === sel.hq.hex); openPanel(c ? cityHTML(c) : hqHTML(sel.hq)); }
     else openPanel(hexHTML(sel.hex));
     writeHash();
   }
@@ -317,6 +349,7 @@ export function initUI(ctx) {
       ['Food: paddy production by district and season', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/paddy-production-history/rows?geography_type=district&year=${world.years.paddy}"`],
       ['Gold: bank branches by district', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/bank-branches-density/rows?geography_type=district&year=${world.years.banks}&metric=Bank%20branches"`],
       ['Great works: planned and ongoing developments', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/developments/features"`],
+      ['Commerce: companies with their HQ city, sector and revenue', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/lk-companies/rows?country=Sri%20Lanka&fields=name,hq_city,sector_family,revenue_lkr,employees"`],
       ['Wonders: national parks', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/parks/features?category=national_park"`],
       ['Terrain: land-cover cells around Kandy', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/land-cover-grid/features?bbox=80.5,7.2,80.8,7.4"`],
     ];
@@ -335,6 +368,7 @@ export function initUI(ctx) {
         <li><b>Output or income by district or province.</b> GDP is national only, so Gold is bank branches, not money.</li>
         <li><b>Airports, railways, power stations and named reservoirs.</b> None is a dataset yet, so they are not drawn.</li>
         <li><b>Elevation values.</b> The <code>hillshade</code> dataset points at public SRTM terrain tiles; the build reads those tiles directly.</li>
+        <li><b>Company locations.</b> <code>lk-companies</code> records an HQ city for 648 of 2,536 Sri Lankan companies, as free text and mostly in greater Colombo. Business registrations or enterprise counts by district (or HQ coordinates) would allow an honest business lens.</li>
         <li><b>GN divisions.</b> <code>/v1</code>’s <code>demographics</code> dataset serves districts only; the 14,021 GN divisions (Census 2024 counts and centres) come from the public file the explorer itself loads.</li>
         <li><b>Tourist arrivals by district</b>, and a recent district poverty series (the latest is 2019).</li>
       </ul>

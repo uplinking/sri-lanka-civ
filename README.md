@@ -38,6 +38,9 @@ It is inspired by Andrej Karpathy’s [The United States as a strategy-game map]
 - **Resources.** Rice, waterfalls and BOI industrial zones.
 - **Great works.** 36 planned and ongoing developments, such as Colombo Port City, each with its status, cost
   and stages.
+- **Company headquarters.** 553 companies from the API’s company dataset, placed by their recorded HQ city
+  in 71 clusters (Colombo has 314). Each cluster shows the largest companies by reported revenue, the
+  sector mix and how many are listed on the CSE. There is a Commerce chip in the top bar.
 - **Region names.** Province names when zoomed out and district names closer in, placed clear of the city
   banners.
 - **District history.** Each district panel charts its paddy harvest every year since 1979.
@@ -68,6 +71,7 @@ It is inspired by Andrej Karpathy’s [The United States as a strategy-game map]
 | Wonders | `parks`, `attractions` | OpenStreetMap | 2026 | Every national park; every historic site (archaeological site, ruins, monument, fort, castle) with a Wikipedia link |
 | Protected land hatch | `parks` | OpenStreetMap | 2026 | Hex centre inside a park or reserve |
 | Great works | `developments` | Government and project sources, compiled by developing-country.org | 2026 | At their announced location; amber while planned or under way, green once operational |
+| Company HQ clusters, Commerce chip, city panel | `lk-companies` | Annual reports and web research, compiled by developing-country.org (CC BY 4.0) | FY to Mar 2025–26 | A Sri Lankan company is placed when its `hq_city` matches a DSD or GN division name; 553 of the 648 with an HQ city are placed |
 | District paddy history | `paddy-production-history` | Dept. of Census & Statistics | 1979–2025 | Maha + Yala for each year both seasons are reported |
 | Waterfalls, industry | `waterfalls`, `boi-zones` | OpenStreetMap; Board of Investment | 2026 | At their mapped location |
 | Ports | `port-traffic-cargo`, `sea-routes` | Dept. of Census & Statistics; searoute | 2024 | Cargo in the latest year each port reports |
@@ -88,6 +92,11 @@ Where the API lacks something, the map leaves it out rather than pulling it from
   only, so there are no plantation, fishing or gem resources.
 - **Output, income or GDP below national level.** Gold is bank branches, not money.
 - **Airports, railways, power stations and named reservoirs or dams.** None is a dataset yet.
+- **Where companies are.** `lk-companies` has a free-text `hq_city` for only 648 of its 2,536 Sri Lankan
+  companies, mostly in greater Colombo. There are no coordinates and no business registrations or enterprise
+  counts by district. So the map shows recorded headquarters, not a business lens or a commerce yield per
+  district. A district-level enterprise count (for example from the DCS economic census) or HQ coordinates on
+  `lk-companies` would close this.
 - **GN divisions in `/v1`.** `/v1/datasets/demographics` serves only a `district` layer. The 14,021 GN
   divisions (Census 2024 counts, areas and centres) come from the public `gnd-index.json` file that the
   explorer itself loads. This is the one call in the build that is not `/v1`.
@@ -122,7 +131,7 @@ The build script reads `DC_API_KEY` from the environment or from a git-ignored `
 
 The route used is recorded in `world.json`: `route`, plus `calls`, which lists every request. The app says
 which route built the copy you are looking at. **The deployed copy was built through the keyed `/v1` API**
-with a development key kept in the git-ignored `.env`: 22 calls to `/v1` and one to the GN index file (see
+with a development key kept in the git-ignored `.env`: 23 calls to `/v1` and one to the GN index file (see
 gaps). The key exists only on the build machine. It is not in the repository, in `world.json` or in the
 page.
 
