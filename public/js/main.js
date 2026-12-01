@@ -69,6 +69,7 @@ const resByHex = new Map();
 for (const r of world.resources) { if (!resByHex.has(r.hex)) resByHex.set(r.hex, []); resByHex.get(r.hex).push(r); }
 for (const w of world.wonders) [w.x, w.y] = proj(w.lng, w.lat);
 for (const r of world.resources) if (r.lng != null) [r.x, r.y] = proj(r.lng, r.lat);
+world.developments ||= [];
 for (const d of world.developments) [d.x, d.y] = proj(d.lng, d.lat);
 
 // Region label anchors: the mean hex centre of each district and province.
