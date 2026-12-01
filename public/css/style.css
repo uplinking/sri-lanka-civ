@@ -174,9 +174,9 @@ button.chip:hover { background: rgba(217, 164, 65, 0.15); }
 .tip-h { font: 600 14px var(--serif); }
 
 /* Modal */
-#modal { position: fixed; inset: 0; z-index: 20; background: rgba(5, 10, 14, 0.6); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 20px; }
+#modal { position: fixed; inset: 0; z-index: 20; background: rgba(5, 10, 14, 0.6); backdrop-filter: blur(3px); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; }
 #modal[hidden] { display: none; }
-.modal-card { position: relative; width: min(820px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; background: var(--panel-solid); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+.modal-card { position: relative; width: min(820px, 100%); min-width: 0; max-width: 100%; max-height: calc(100vh - 40px); display: flex; flex-direction: column; background: var(--panel-solid); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
 #modal-body { overflow: auto; padding: 26px 30px 30px; }
 #modal-body h2 { font: 600 28px/1.15 var(--serif); margin: 0 0 10px; padding-right: 30px; }
 #modal-body h3 { font: 600 17px var(--serif); color: var(--brass-hi); margin: 22px 0 8px; }
@@ -294,3 +294,5 @@ button.chip:hover { background: rgba(217, 164, 65, 0.15); }
   .ev { grid-template-columns: 44px 1fr; }
   .ev-a, .ev-d { grid-column: 2; text-align: left; }
 }
+.lg-tabs { max-width: 100%; }
+#modal-body { min-width: 0; }
