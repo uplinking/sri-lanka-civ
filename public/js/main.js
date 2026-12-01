@@ -2,7 +2,7 @@
 // from the developing-country.org API into data/world.json.
 import { makeGrid } from './hex.js';
 import { Camera } from './camera.js';
-import { hexColor, drawGround, drawRelief, drawSettlement, drawCity, drawWonder, drawResource, drawAnchor, PROVINCE_COLORS, rgb, mix, TERRAIN } from './art.js';
+import { hexColor, drawGround, drawRelief, drawSettlement, drawCity, drawWonder, drawResource, drawAnchor, drawWork, PROVINCE_COLORS, rgb, mix, TERRAIN } from './art.js';
 import { makeLenses, lensColor, ramp } from './lenses.js';
 import { initUI } from './ui.js';
 
@@ -21,7 +21,7 @@ const proj = (lng, lat) => [(lng - P.west) * P.kx + P.pad, (P.north - lat) * P.k
 const lenses = makeLenses(world);
 const state = {
   lens: 'terrain',
-  layers: { cities: true, wonders: true, resources: true, roads: true, sea: true, grid: true },
+  layers: { cities: true, wonders: true, resources: true, works: true, roads: true, sea: true, grid: true, names: true },
   selected: null, // { type: 'hex'|'city'|'wonder'|'port'|'resource', ... }
   hover: -1,
 };
@@ -57,6 +57,34 @@ const resByHex = new Map();
 for (const r of world.resources) { if (!resByHex.has(r.hex)) resByHex.set(r.hex, []); resByHex.get(r.hex).push(r); }
 for (const w of world.wonders) [w.x, w.y] = proj(w.lng, w.lat);
 for (const r of world.resources) if (r.lng != null) [r.x, r.y] = proj(r.lng, r.lat);
+for (const d of world.developments) [d.x, d.y] = proj(d.lng, d.lat);
+
+// Region label anchors: the mean hex centre of each district and province.
+const regionAnchor = (key) => {
+  const acc = new Map();
+  for (let i = 0; i < N; i++) {
+    if (!isLand(i)) continue;
+    const k = key(i), a = acc.get(k) || [0, 0, 0];
+    a[0] += grid.cx(i); a[1] += grid.cy(i); a[2]++; acc.set(k, a);
+  }
+  // Start from the mean hex centre, then move to the nearest hex of the region with no city within ~3 hexes,
+  // so the name does not sit under a city banner.
+  const cityXY = world.cities.map((c) => [grid.cx(c.hex), grid.cy(c.hex)]);
+  return [...acc].map(([name, [x, y, c]]) => {
+    const mx = x / c, my = y / c;
+    let best = [mx, my], bd = Infinity;
+    for (let i = 0; i < N; i++) {
+      if (!isLand(i) || key(i) !== name) continue;
+      const hx = grid.cx(i), hy = grid.cy(i);
+      if (cityXY.some(([cx, cy]) => Math.abs(cx - hx) < grid.W * 3.2 && Math.abs(cy - hy) < grid.H * 2.6)) continue;
+      const d = (hx - mx) ** 2 + (hy - my) ** 2;
+      if (d < bd) { bd = d; best = [hx, hy]; }
+    }
+    return { name, x: best[0], y: best[1], hexes: c };
+  });
+};
+const districtLabels = regionAnchor((i) => world.districts[H.district[i]].name);
+const provinceLabels = regionAnchor((i) => world.districts[H.district[i]].province);
 
 // ---------------------------------------------------------------------------------------------------------
 // Camera and canvas
@@ -78,7 +106,7 @@ function home(animate = false) {
   const topbar = document.getElementById('topbar').offsetHeight;
   // Leave room for the lens card on the left (desktop) and the controls at the bottom (phone).
   const left = phone ? 12 : Math.min(250, cam.w * 0.2), right = phone ? 12 : 40;
-  const top = topbar + (phone ? 8 : 20), bottom = phone ? 70 : 24;
+  const top = topbar + (phone ? 40 : 20), bottom = phone ? 70 : 24;
   const iw = ISLAND.x1 - ISLAND.x0, ih = ISLAND.y1 - ISLAND.y0;
   const s = Math.min((cam.w - left - right) / iw, (cam.h - top - bottom) / ih);
   const cx = (ISLAND.x0 + ISLAND.x1) / 2 - ((left - right) / 2) / s;
@@ -260,7 +288,7 @@ function render() {
       if (route.service === 'ferry' || !route.to) continue;
       const exit = route.line.find(([x, y]) => x < 4 || y < 4 || x > world.grid.worldW - 4 || y > world.grid.worldH - 4) || route.line[Math.min(route.line.length - 1, 6)];
       const [sx, sy] = toS(...exit);
-      if (sx < 0 || sy < 0 || sx > W || sy > Hh) continue;
+      if (sx < (W >= 760 ? 250 : 0) || sy < 0 || sx > W || sy > Hh) continue;
       const label = `${route.to} · ${route.km?.toLocaleString('en') ?? ''} km`;
       const tw = ctx.measureText(label).width + 12;
       ctx.fillStyle = 'rgba(12,22,32,0.82)'; roundRect(sx - tw / 2, sy - 9, tw, 18, 9); ctx.fill();
@@ -282,6 +310,23 @@ function render() {
     ctx.setLineDash([]);
   }
 
+  // 8b. Region names: provinces when zoomed out, districts in the middle range.
+  if (state.layers.names && !lensOn) {
+    const showProv = r < 6.5, showDist = r >= 6.5 && r < 40;
+    const list = showProv ? provinceLabels : showDist ? districtLabels : [];
+    const fs = showProv ? Math.max(11, Math.min(17, r * 2.6)) : Math.max(12, Math.min(26, r * 1.3));
+    ctx.font = `600 ${fs}px "Fraunces", serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const L of list) {
+      const [x, y] = toS(L.x, L.y);
+      if (x < -200 || y < -50 || x > W + 200 || y > Hh + 50) continue;
+      const text = (showProv ? L.name.replace(' ', '\u2009') : L.name).toUpperCase().split('').join('\u200a');
+      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(16,12,6,0.55)'; ctx.strokeText(text, x, y);
+      ctx.fillStyle = showProv ? 'rgba(255,244,214,0.82)' : 'rgba(255,244,214,0.62)';
+      ctx.fillText(text, x, y);
+    }
+  }
+
   // 9. Resources
   if (state.layers.resources && r >= 5) {
     for (const res of world.resources) {
@@ -300,6 +345,15 @@ function render() {
     for (const p of world.ports) {
       const [x, y] = toS(grid.cx(p.hex), grid.cy(p.hex));
       drawAnchor(ctx, x - r * 0.55, y + r * 0.5, Math.max(6, Math.min(13, r * 0.32)));
+    }
+  }
+
+  // 10b. Great works in progress
+  if (state.layers.works && r >= 3.5) {
+    for (const d of world.developments) {
+      const [x, y] = toS(d.x, d.y);
+      if (x < -20 || y < -20 || x > W + 20 || y > Hh + 20) continue;
+      drawWork(ctx, x, y, Math.max(5.5, Math.min(13, r * 0.32)), /operational|complete|open/i.test(d.status || ''));
     }
   }
 
@@ -471,6 +525,10 @@ function pick(sx, sy) {
     const sz = Math.max(7, Math.min(16, r * 0.38));
     for (const w of world.wonders) { const [x, y] = toS(w.x, w.y); if (Math.hypot(sx - x, sy - y) <= sz + 3) return select({ type: 'wonder', wonder: w, hex: w.hex }); }
   }
+  if (state.layers.works && r >= 3.5) {
+    const sz = Math.max(5.5, Math.min(13, r * 0.32));
+    for (const d of world.developments) { const [x, y] = toS(d.x, d.y); if (Math.hypot(sx - x, sy - y) <= sz + 3) return select({ type: 'work', work: d, hex: d.hex }); }
+  }
   if (state.layers.resources && r >= 11) {
     for (const res of world.resources) {
       if (res.x == null) continue;
@@ -506,7 +564,14 @@ const ui = initUI({
 window.addEventListener('resize', () => { resize(); });
 resize();
 home(false);
+const hadHash = location.hash.length > 1;
 ui.restoreFromHash?.();
+// A short opening flight: start over the hill country and pull back to the whole island.
+if (!hadHash && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const end = { x: cam.x, y: cam.y, s: cam.scale };
+  const k = world.cities.find((c) => c.name === 'Kandy');
+  if (k) { cam.scale = end.s * 4.5; cam.centerOn(grid.cx(k.hex), grid.cy(k.hex)); setTimeout(() => cam.flyTo(end.x, end.y, end.s, 2600), 350); }
+}
 document.fonts?.ready.then(() => { dirty = true; });
 window.__map = { cam, world, grid, state };
 requestAnimationFrame(frame);

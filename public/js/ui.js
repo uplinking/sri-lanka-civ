@@ -55,7 +55,7 @@ export function initUI(ctx) {
   // ----- Lens picker and layers
   const groups = [...new Set(lenses.map((l) => l.group))];
   $('#lens-list').innerHTML = groups.map((g) => `<div class="lens-group"><div class="lens-group-h">${esc(g)}</div>${lenses.filter((l) => l.group === g).map((l) => `<button class="lens" data-lens="${l.id}">${esc(l.label)}</button>`).join('')}</div>`).join('');
-  const LAYERS = [['cities', 'Cities'], ['wonders', 'Wonders'], ['resources', 'Resources'], ['roads', 'Expressways'], ['sea', 'Ports & sea routes'], ['grid', 'Hex grid']];
+  const LAYERS = [['cities', 'Cities'], ['wonders', 'Wonders'], ['resources', 'Resources'], ['works', 'Great works'], ['roads', 'Expressways'], ['sea', 'Ports & sea routes'], ['names', 'Region names'], ['grid', 'Hex grid']];
   $('#layer-list').innerHTML = LAYERS.map(([k, label]) => `<label class="layer"><input type="checkbox" data-layer="${k}" ${state.layers[k] ? 'checked' : ''}> ${label}</label>`).join('');
   $('#lens-list').addEventListener('click', (e) => { const b = e.target.closest('.lens'); if (b) setLens(b.dataset.lens); });
   $('#layer-list').addEventListener('change', (e) => { const k = e.target.dataset.layer; if (k) ctx.setLayer(k, e.target.checked); writeHash(); });
@@ -132,7 +132,7 @@ export function initUI(ctx) {
       <div class="stats two">${stat('Hospitals', fmt(c.hospitals))}${stat('Schools', fmt(c.schools))}</div>
       <div class="src">${cite('hospitals', 'OpenStreetMap')} · ${cite('schools', 'OpenStreetMap')} · counted by nearest GN division</div>
       <h3>${esc(c.district)} District yields</h3>
-      ${yieldRow(d)}
+      ${yieldRow(d)}<button class="chip more" data-district="${esc(d.name)}">Open ${esc(d.name)} District, with paddy since 1979 →</button>
       <div class="src">${YIELDS.slice(1).map((y) => cite(y.dataset)).join(' · ')}</div>
       ${peers.length ? `<h3>Other cities in ${esc(c.district)}</h3><div class="chips">${peers.map((p) => `<button class="chip" data-city="${esc(p.id)}">${esc(p.name)} <small>${big(p.pop)}</small></button>`).join('')}</div>` : ''}
       <p class="rule"><b>Why it is a city:</b> ${esc(world.rules.cities)}</p>`;
@@ -167,8 +167,24 @@ export function initUI(ctx) {
       </div>
       ${here.length ? `<div class="chips">${here.join('')}</div>` : ''}
       <div class="src">${cite('land-cover-grid', 'ESA WorldCover 2021')} · ${cite('hillshade', 'SRTM')} · ${cite('demographics', 'GN divisions, Census 2024')}</div>
-      <h3>${esc(d.name)} District yields</h3>${yieldRow(d)}
+      <h3>${esc(d.name)} District yields</h3>${yieldRow(d)}<button class="chip more" data-district="${esc(d.name)}">Open ${esc(d.name)} District, with paddy since 1979 →</button>
       <p class="rule"><b>How the hex is drawn:</b> ${esc(world.rules.terrain)} ${esc(world.rules.population)}</p>`;
+  }
+
+  function spark(series, color = '#9fcf5e') {
+    if (!series?.length) return '';
+    const W = 320, Hh = 74, xs = series.map((p) => p[0]), ys = series.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y1 = Math.max(...ys) * 1.08;
+    const X = (x) => 4 + ((x - x0) / (x1 - x0 || 1)) * (W - 8), Y = (y) => Hh - 16 - (y / y1) * (Hh - 24);
+    const pts = series.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ');
+    const last = series[series.length - 1], peak = series.reduce((a, b) => (b[1] > a[1] ? b : a));
+    return `<svg class="spark" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Paddy production ${x0} to ${x1}">
+      <polygon points="${X(x0)},${Hh - 16} ${pts} ${X(x1)},${Hh - 16}" fill="${color}" opacity=".16"/>
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="3" fill="${color}"/>
+      <text x="4" y="${Hh - 2}" class="sx">${x0}</text><text x="${W - 4}" y="${Hh - 2}" text-anchor="end" class="sx">${x1}</text>
+      <text x="${X(peak[0])}" y="${Y(peak[1]) - 5}" text-anchor="middle" class="sp">peak ${fmt(peak[1])} kt (${peak[0]})</text>
+    </svg>`;
   }
 
   function districtHTML(d) {
@@ -177,6 +193,7 @@ export function initUI(ctx) {
       <div class="stats">${stat('People, 2024', fmt(d.pop2024))}${stat('Since 2012', `${d.pop2024 > d.pop2012 ? '+' : ''}${fmt((d.pop2024 / d.pop2012 - 1) * 100, 1)}%`)}${stat('Area', `${fmt(d.area)} km²`)}${stat('Poverty 2019', pct(d.poverty))}</div>
       <div class="src">${cite('demographics')} · ${cite('poverty-headcount-district')}</div>
       <h3>Yields</h3>${yieldRow(d)}
+      <h3>Paddy since ${d.paddySeries?.[0]?.[0] ?? ''}</h3>${spark(d.paddySeries)}
       <div class="kv"><span>Paddy, Maha / Yala ${world.years.paddy}</span><b>${fmt(d.food_maha, 1)} / ${fmt(d.food_yala, 1)} kt</b></div>
       <div class="kv"><span>Digital literacy 2024</span><b>${pct(d.digital)}</b></div>
       <div class="kv"><span>Bank branches per 100,000</span><b>${fmt(d.bankDensity, 1)}</b></div>
@@ -210,6 +227,15 @@ export function initUI(ctx) {
     return '';
   }
 
+  function workHTML(w) {
+    const stages = w.stages ? Object.entries(w.stages).map(([k, v]) => `<div class="kv"><span>${esc(k[0].toUpperCase() + k.slice(1))}</span><b>${esc(v)}</b></div>`).join('') : '';
+    return `<div class="kicker">⚒ Great work · ${esc((w.type || 'development').replace(/-/g, ' '))}</div><h2>${esc(w.name)}</h2>
+      <div class="sub">${esc((w.status || '').replace(/-/g, ' '))}${w.cost ? ` · ${esc(w.cost)}` : ''}</div>
+      ${w.note ? `<p>${esc(w.note)}</p>` : ''}${stages}
+      <div class="src">${cite('developments')}${w.source ? ` · original: ${w.sourceUrl ? `<a class="cite" href="${esc(w.sourceUrl)}" target="_blank" rel="noopener">${esc(w.source)}</a>` : esc(w.source)}` : ''}</div>
+      <p class="rule">Planned and ongoing projects compiled in the API’s <code>developments</code> dataset from government and project sources. Dates and costs are as announced.</p>`;
+  }
+
   function showLeaderboard(y) {
     const rows = [...D].filter((d) => d[y.col] != null).sort((a, b) => b[y.col] - a[y.col]);
     const max = Math.max(...rows.map((d) => d[y.col]));
@@ -239,6 +265,7 @@ export function initUI(ctx) {
     if (sel.type === 'city') openPanel(cityHTML(sel.city));
     else if (sel.type === 'wonder') openPanel(wonderHTML(sel.wonder));
     else if (sel.type === 'resource') openPanel(resourceHTML(sel.resource));
+    else if (sel.type === 'work') openPanel(workHTML(sel.work));
     else openPanel(hexHTML(sel.hex));
     writeHash();
   }
@@ -266,8 +293,9 @@ export function initUI(ctx) {
   modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { modal.hidden = true; } });
 
+  const offV1 = world.calls.filter((c) => !c.route.includes('/v1/'));
   const routeNote = world.route === 'v1'
-    ? `This copy was built on ${esc(world.generated)} through the keyed <code>/v1</code> API.`
+    ? `This copy was built on ${esc(world.generated)} with ${world.calls.length - offV1.length} calls to the keyed <code>/v1</code> API${offV1.length ? `, plus ${offV1.map((c) => `<code>${esc(c.route.replace('GET ', ''))}</code>`).join(', ')} (${esc(offV1[0].note || 'not in /v1')})` : ''}.`
     : `This copy was built on ${esc(world.generated)} through the platform’s keyless table export (<code>/api/tables</code>) and the public files that <code>/v1</code> lists for its spatial datasets: the same rows the keyed API serves. With a key in <code>DC_API_KEY</code> the build script calls <code>/v1</code> instead.`;
 
   function almanacHTML() {
@@ -288,7 +316,8 @@ export function initUI(ctx) {
       ['Cities: population and age by Divisional Secretariat (Census 2024)', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/census-age-sex-dsd/rows?limit=50000"`],
       ['Food: paddy production by district and season', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/paddy-production-history/rows?geography_type=district&year=${world.years.paddy}"`],
       ['Gold: bank branches by district', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/bank-branches-density/rows?geography_type=district&year=${world.years.banks}&metric=Bank%20branches"`],
-      ['People on the hexes: 14,000 GN divisions with Census 2024 counts', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/demographics/features?layer=gnd&geometry=false&limit=1000"`],
+      ['Great works: planned and ongoing developments', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/developments/features"`],
+      ['Wonders: national parks', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/parks/features?category=national_park"`],
       ['Terrain: land-cover cells around Kandy', `curl -H "Authorization: Bearer $DC_API_KEY" \\\n  "${API}/datasets/land-cover-grid/features?bbox=80.5,7.2,80.8,7.4"`],
     ];
     return `<h2>How this was made</h2>
@@ -306,6 +335,7 @@ export function initUI(ctx) {
         <li><b>Output or income by district or province.</b> GDP is national only, so Gold is bank branches, not money.</li>
         <li><b>Airports, railways, power stations and named reservoirs.</b> None is a dataset yet, so they are not drawn.</li>
         <li><b>Elevation values.</b> The <code>hillshade</code> dataset points at public SRTM terrain tiles; the build reads those tiles directly.</li>
+        <li><b>GN divisions.</b> <code>/v1</code>’s <code>demographics</code> dataset serves districts only; the 14,021 GN divisions (Census 2024 counts and centres) come from the public file the explorer itself loads.</li>
         <li><b>Tourist arrivals by district</b>, and a recent district poverty series (the latest is 2019).</li>
       </ul>
       <h3>Credit</h3>

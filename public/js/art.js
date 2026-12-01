@@ -245,3 +245,26 @@ export function drawAnchor(ctx, x, y, s) {
   ctx.beginPath(); ctx.arc(x, y + s * 0.1, s * 0.45, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
   ctx.restore();
 }
+
+// A great work in progress: a tower crane over a half-built block, on an amber hex badge.
+export function drawWork(ctx, x, y, s, done) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(15,10,5,0.4)';
+  hexBadge(ctx, x + s * 0.08, y + s * 0.1, s);
+  ctx.fill();
+  ctx.fillStyle = done ? '#7fb07a' : '#f0a63c'; ctx.strokeStyle = '#2a1a08'; ctx.lineWidth = Math.max(1, s * 0.1);
+  hexBadge(ctx, x, y, s); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2a1a08';
+  ctx.fillRect(x - s * 0.42, y + s * 0.12, s * 0.5, s * 0.36);
+  ctx.fillStyle = 'rgba(42,26,8,0.45)'; ctx.fillRect(x - s * 0.42, y - s * 0.1, s * 0.5, s * 0.22);
+  ctx.strokeStyle = '#2a1a08'; ctx.lineWidth = Math.max(1, s * 0.11); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x + s * 0.3, y + s * 0.5); ctx.lineTo(x + s * 0.3, y - s * 0.55);
+  ctx.moveTo(x - s * 0.55, y - s * 0.45); ctx.lineTo(x + s * 0.55, y - s * 0.45);
+  ctx.moveTo(x - s * 0.3, y - s * 0.45); ctx.lineTo(x - s * 0.3, y - s * 0.2); ctx.stroke();
+  ctx.restore();
+}
+function hexBadge(ctx, x, y, s) {
+  ctx.beginPath();
+  for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k - Math.PI / 6; const px = x + s * Math.cos(a), py = y + s * Math.sin(a); if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+  ctx.closePath();
+}

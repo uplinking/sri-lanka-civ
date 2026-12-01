@@ -141,8 +141,8 @@ export async function describe(id, { spatialLayer } = {}) {
 
 // GeoJSON features of a spatial dataset. On /v1 this pages through /features; keyless it reads the dataset's
 // public file (the same file /v1 lists under `distributions`).
-export async function features(id, { layer, file }) {
-  if (MODE === 'v1') {
+export async function features(id, { layer, file, v1 = true }) {
+  if (MODE === 'v1' && v1) {
     try {
       let url = `${V1}/datasets/${id}/features${qs({ ...(layer ? { layer } : {}), limit: 1000 })}`;
       const out = [];
@@ -162,7 +162,7 @@ export async function features(id, { layer, file }) {
   const url = `${EXPLORE}/data/${file}`;
   const json = JSON.parse(await get(url));
   const feats = json.features;
-  calls.push({ dataset: id, route: `GET ${url.replace(EXPLORE, 'explore.developing-country.org')}`, rows: feats.length, note: 'distribution file' });
+  calls.push({ dataset: id, route: `GET ${url.replace(EXPLORE, 'explore.developing-country.org')}`, rows: feats.length, note: v1 ? 'distribution file' : 'not served by /v1' });
   return feats;
 }
 

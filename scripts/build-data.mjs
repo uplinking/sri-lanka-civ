@@ -21,8 +21,10 @@ console.log(`Building with the ${MODE === 'v1' ? 'keyed /v1 API' : 'keyless expo
 // ---------------------------------------------------------------------------------------------------------
 // 1. Districts (shapes) and GN divisions (people)
 // ---------------------------------------------------------------------------------------------------------
-const districtFeats = await features('demographics', { layer: 'demographics', file: 'demographics.geojson' });
-const gnRaw = await features('demographics', { layer: 'gnd', file: 'gnd-index.json' });
+const districtFeats = await features('demographics', { layer: 'district', file: 'demographics.geojson' });
+// GN divisions are not served by /v1 (its `demographics` dataset has only a district layer), so they come from the
+// public GN index file that the explorer itself loads. Listed as an API gap in the README.
+const gnRaw = await features('demographics', { layer: 'gnd', file: 'gnd-index.json', v1: false });
 const gns = gnRaw
   .map((f) => (f.properties ? { ...f.properties, lng: f.properties.lng ?? f.geometry?.coordinates?.[0], lat: f.properties.lat ?? f.geometry?.coordinates?.[1] } : f))
   .filter((g) => Number.isFinite(g.lat) && Number.isFinite(g.lng));
@@ -557,6 +559,38 @@ const ports = Object.keys(portCargo).concat(Object.keys(portShips)).filter((v, i
   return { name, hex, how, cargoKt: portCargo[name]?.kt ?? null, cargoYear: portCargo[name]?.year ?? null, ships: portShips[name]?.n ?? null, shipsYear: portShips[name]?.year ?? null };
 }).filter((p) => p.hex >= 0);
 
+// Density and growth of the GN division whose centre is nearest each hex centre, so every land hex has a value
+// (hexes with no GN centre inside them would otherwise show as empty).
+const hexDens = new Float32Array(n).fill(-1), hexGrowth = new Float32Array(n).fill(-999);
+for (let i = 0; i < n; i++) {
+  if (!land[i]) continue;
+  const [lng, lat] = unproj(grid.cx(i), grid.cy(i));
+  let g = nearestGn(lng, lat);
+  if (!g) { // wider search for empty corners
+    let bd = Infinity;
+    for (const x of gns) { const d = (x.lat - lat) ** 2 + (x.lng - lng) ** 2; if (d < bd) { bd = d; g = x; } }
+  }
+  if (!g) continue;
+  hexDens[i] = g.area > 0 ? g.pop / g.area : -1;
+  if (g.pop_2012 > 50) hexGrowth[i] = (g.pop / g.pop_2012 - 1) * 100;
+}
+
+// Planned and ongoing developments (the API's `developments` dataset): drawn as works in progress.
+const developments = (await features('developments', { file: 'developments.geojson' })).filter((f) => pointCoords(f)).map((f) => {
+  const p = f.properties, [lng, lat] = pointCoords(f);
+  return { name: p.name, type: p.type, status: p.status, stages: p.stages || null, cost: p.cost || null, note: p.note || null, source: p.source || null, sourceUrl: p.source_url || null, lng: round(lng, 5), lat: round(lat, 5), hex: hexOf(lng, lat) };
+});
+
+// Paddy history: each district's annual total (Maha + Yala) for every year both seasons are reported.
+const paddySeries = districts.map(() => ({}));
+const paddySeasons = districts.map(() => ({}));
+for (const r of paddy) {
+  const i = distIdx(r.geography), v = num(r.value);
+  if (i == null || v == null) continue;
+  paddySeries[i][r.year] = (paddySeries[i][r.year] || 0) + v;
+  paddySeasons[i][r.year] = (paddySeasons[i][r.year] || 0) + 1;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // 11. Hex arrays and lenses
 // ---------------------------------------------------------------------------------------------------------
@@ -573,6 +607,8 @@ const hexes = {
   pop2012: [...hexPop12].map((v) => Math.round(v)),
   gnArea: [...hexGnArea].map((v) => round(v, 2)),
   protected: [...hexProtected],
+  dens: [...hexDens].map((v) => (v < 0 ? null : Math.round(v))),
+  growth: [...hexGrowth].map((v) => (v <= -999 ? null : round(v, 1))),
 };
 
 const out = {
@@ -587,15 +623,16 @@ const out = {
   districts: districts.map((d, i) => ({
     id: d.id, name: d.name, province: d.province, pop2024: d.pop2024, pop2012: d.pop2012, area: d.area,
     ...yields[i], unemployment: provUnemp[d.province] ?? null,
+    paddySeries: Object.entries(paddySeries[i]).filter(([y]) => paddySeasons[i][y] === 2).map(([y, v]) => [Number(y), round(v, 1)]).sort((a, b) => a[0] - b[0]),
     outline: d.polys.map((p) => simplify(toKm(p[0]), 0.3)),
   })),
   dsds: dsdIndex.map((id) => { const d = dsds.get(id); return { id, name: d.name, district: d.district, pop: d.pop, pop2012: d.pop2012 || null, area: round(d.area, 1), child: round(d.child, 1), older: round(d.older, 1), piped: round(d.piped, 1), firewood: round(d.firewood, 1), grid: round(d.grid, 1), gas: round(d.gas, 1), hhSize: round(d.hhSize, 2) }; }),
-  hexes, cities, wonders, resources, ports, expressways, seaRoutes,
+  hexes, cities, wonders, resources, ports, expressways, seaRoutes, developments,
   years: { paddy: Number(paddyYear), banks: Number(bankYear), bankLabel, unemployment: Number(unempYear), poverty: 2019, buildings: 2024, census: 2024, literacy: 2024, informal: 2025 },
   rules: {
     terrain: 'Ground: the most common ESA WorldCover 2021 class among seven points in the hex (land-cover-grid, 0.05° cells). Relief: mean elevation of 19 SRTM samples ≥ 1,500 m is mountains; ≥ 500 m, or ≥ 350 m between the highest and lowest sample, is hills.',
     land: 'A hex is land when at least three of seven sample points fall inside a district boundary, or when a GN division’s centre falls in it.',
-    population: 'Each GN division (Census 2024) counts in the hex that holds its centre point. Density is the hex’s people divided by the area of those GN divisions.',
+    population: 'Each GN division (Census 2024) counts in the hex that holds its centre point. The density and growth lenses show the GN division whose centre is nearest the hex centre.',
     cities: `A Divisional Secretariat Division (DSD) is a city when its 2024 density is at least ${CITY_DENSITY.toLocaleString('en')} people per km²; each district also gets its densest DSD. The city sits on the hex with most of that DSD’s people. Size: 4 dots ≥ 200,000 people, 3 ≥ 120,000, 2 ≥ 70,000.`,
     yields: 'District yields. Food: paddy production (thousand tonnes, both seasons). Production: new buildings completed. Gold: bank branches. Science: computer literacy (% of people aged 5+). Culture: historic sites and museums mapped in OpenStreetMap.',
     rice: `One rice sheaf per ${(RICE_T * 1000).toLocaleString('en')} t of the district’s paddy, placed on cropland hexes first and then the lowest-lying ones. The count is real; the spots within a district are schematic.`,
@@ -611,7 +648,7 @@ const USED = [
   ['hillshade', 'Hills and mountains, elevation lens, sea depth (terrain tiles named by this dataset)', { spatialLayer: 'terrain' }],
   ['census-age-sex-dsd', 'City population and age structure; age lens'],
   ['census-households-dsd', 'City households, water, cooking fuel, electricity; water and firewood lenses'],
-  ['paddy-production-history', `Food yield and rice resources (${paddyYear})`],
+  ['paddy-production-history', `Food yield and rice resources (${paddyYear}); paddy history since 1979`],
   ['building-construction-district', 'Production yield (new buildings, 2024)'],
   ['bank-branches-density', `Gold yield and banking lens (${bankYear})`],
   ['computer-digital-literacy', 'Science yield and literacy lens (Census 2024)'],
@@ -625,6 +662,7 @@ const USED = [
   ['attractions', 'Heritage wonders and the Culture yield', { spatialLayer: 'attractions' }],
   ['waterfalls', 'Waterfall resources', { spatialLayer: 'waterfalls' }],
   ['boi-zones', 'Industry resources (BOI zones)', { spatialLayer: 'boi-zones' }],
+  ['developments', 'Great works in progress: planned and ongoing developments', { spatialLayer: 'developments' }],
   ['hospitals', 'Hospitals per city', { spatialLayer: 'hospitals' }],
   ['schools', 'Schools per city', { spatialLayer: 'schools' }],
 ];

@@ -30,6 +30,11 @@ It is inspired by Andrej Karpathy’s [The United States as a strategy-game map]
   leaderboard.
 - **Wonders.** 17 national parks and 26 historic sites.
 - **Resources.** Rice, waterfalls and BOI industrial zones.
+- **Great works.** 36 planned and ongoing developments, such as Colombo Port City, each with its status, cost
+  and stages.
+- **Region names.** Province names when zoomed out and district names closer in, placed clear of the city
+  banners.
+- **District history.** Each district panel charts its paddy harvest every year since 1979.
 - **Infrastructure.** Expressways (open and planned), the five ports with their cargo, Colombo’s trunk and
   feeder sea routes to the world, and the ferries.
 - **Lenses.** Provinces, population density, population change 2012–2024, aged 60+, poverty, bank branches,
@@ -45,7 +50,7 @@ It is inspired by Andrej Karpathy’s [The United States as a strategy-game map]
 | On the map | Dataset (API id) | Publisher | Year | Rule |
 |---|---|---|---|---|
 | Land and sea, district and province borders | `demographics` (districts layer) | Dept. of Census & Statistics; geometries via gig-data | 2024 | A hex is land if 3 of 7 sample points fall in a district, or if a GN division’s centre falls in it |
-| People on every hex, density and growth lenses | `demographics` (GN divisions layer) | Dept. of Census & Statistics | 2012, 2024 | Each of 14,021 GN divisions counts in the hex holding its centre |
+| People on every hex, density and growth lenses | GN divisions (`demographics`; see gaps) | Dept. of Census & Statistics | 2012, 2024 | Each of 14,021 GN divisions counts in the hex holding its centre; the lenses show the GN division nearest each hex centre |
 | Hex ground (forest, cropland, …) | `land-cover-grid` | ESA WorldCover | 2021 | Most common class among 7 points in the hex |
 | Hills, mountains, sea depth, elevation lens | `hillshade` (SRTM terrain tiles) | NASA SRTM via AWS | 2000 | Mean of 19 samples ≥ 1,500 m is mountains; ≥ 500 m, or ≥ 350 m of relief, is hills |
 | Cities, city panels, age, water and firewood lenses | `census-age-sex-dsd`, `census-households-dsd` | Dept. of Census & Statistics | 2024 | A DSD with ≥ 1,000 people/km² is a city, plus each district’s densest DSD |
@@ -56,6 +61,8 @@ It is inspired by Andrej Karpathy’s [The United States as a strategy-game map]
 | Culture yield | `attractions` | OpenStreetMap | 2026 | Historic sites and museums in the district |
 | Wonders | `parks`, `attractions` | OpenStreetMap | 2026 | Every national park; every historic site (archaeological site, ruins, monument, fort, castle) with a Wikipedia link |
 | Protected land hatch | `parks` | OpenStreetMap | 2026 | Hex centre inside a park or reserve |
+| Great works | `developments` | Government and project sources, compiled by developing-country.org | 2026 | At their announced location; amber while planned or under way, green once operational |
+| District paddy history | `paddy-production-history` | Dept. of Census & Statistics | 1979–2025 | Maha + Yala for each year both seasons are reported |
 | Waterfalls, industry | `waterfalls`, `boi-zones` | OpenStreetMap; Board of Investment | 2026 | At their mapped location |
 | Ports | `port-traffic-cargo`, `sea-routes` | Dept. of Census & Statistics; searoute | 2024 | Cargo in the latest year each port reports |
 | Sea routes and ferries | `sea-routes` | Eurostat searoute / OSM | 2026 | Drawn as given |
@@ -75,6 +82,9 @@ Where the API lacks something, the map leaves it out rather than pulling it from
   only, so there are no plantation, fishing or gem resources.
 - **Output, income or GDP below national level.** Gold is bank branches, not money.
 - **Airports, railways, power stations and named reservoirs or dams.** None is a dataset yet.
+- **GN divisions in `/v1`.** `/v1/datasets/demographics` serves only a `district` layer. The 14,021 GN
+  divisions (Census 2024 counts, areas and centres) come from the public `gnd-index.json` file that the
+  explorer itself loads. This is the one call in the build that is not `/v1`.
 - **Elevation values.** The `hillshade` dataset points at the public SRTM terrain tiles, and the build reads
   those tiles directly. An elevation endpoint (a value per point or per cell) would close this.
 - **Tourism by district**, and a district poverty series newer than 2019.
@@ -104,9 +114,11 @@ The build script reads `DC_API_KEY` from the environment or from a git-ignored `
 - **Without a key**, it uses the platform’s keyless routes, which serve the same rows: the table export
   `/api/tables/{id}.csv` and the public files that `/v1` lists as each spatial dataset’s distributions.
 
-The route used is recorded in `world.json` (`route`, and `calls` lists every request), and the app says which
-route built the copy you are looking at. **The deployed copy was built through the keyless routes**, because
-no key was available when it was built. Rebuild with a key to make it a pure `/v1` build (see below).
+The route used is recorded in `world.json`: `route`, plus `calls`, which lists every request. The app says
+which route built the copy you are looking at. **The deployed copy was built through the keyed `/v1` API**
+with a development key kept in the git-ignored `.env`: 22 calls to `/v1` and one to the GN index file (see
+gaps). The key exists only on the build machine. It is not in the repository, in `world.json` or in the
+page.
 
 ## How to run it
 
@@ -157,6 +169,8 @@ public/js/camera.js     camera with eased zoom and fly-to (adapted from usaciv, 
   Science is computer literacy, and Culture is mapped historic sites. Each is a real figure with a game label.
 - **Positions of rice sheaves are schematic.** The count per district is real; where they sit inside the
   district is not.
+- **Density and growth lenses use the GN division nearest each hex centre**, so every hex has a value. People
+  counts still use the GN centres that fall in each hex.
 - **No ethnicity or religion lenses**, although the API has them by district. A strategy-game frame suits them
   badly.
 - **Reuse of usaciv:** only the hex grid and camera, under its MIT licence. All rendering, art, UI and the data

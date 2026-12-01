@@ -22,8 +22,8 @@ export function makeLenses(world) {
   const h = world.hexes, D = world.districts, Y = world.years;
   const dist = (i) => (h.district[i] >= 0 ? D[h.district[i]] : null);
   const dsd = (i) => (h.dsd[i] >= 0 ? world.dsds[h.dsd[i]] : null);
-  const density = (i) => (h.pop[i] > 0 && h.gnArea[i] > 0 ? h.pop[i] / h.gnArea[i] : null);
-  const growth = (i) => (h.pop2012[i] > 200 ? (h.pop[i] / h.pop2012[i] - 1) * 100 : null);
+  const density = (i) => h.dens[i];
+  const growth = (i) => h.growth[i];
   const linear = (lo, hi) => (v) => (v - lo) / (hi - lo);
   const log = (lo, hi) => (v) => (Math.log10(Math.max(v, lo)) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
   const provs = world.provinces;
@@ -38,14 +38,14 @@ export function makeLenses(world) {
       blurb: 'The nine provinces and their 25 districts.',
     },
     {
-      id: 'density', label: 'Population density', group: 'People', level: 'hex (GN divisions)', dataset: 'demographics', year: 2024, unit: 'people per km²',
+      id: 'density', label: 'Population density', group: 'People', level: 'GN division', dataset: 'demographics', year: 2024, unit: 'people per km²',
       value: density, t: log(20, 20000), stops: SEQ, format: (v) => `${fmt(v)} /km²`, ticks: [20, 200, 2000, 20000],
-      blurb: 'People per km² of the GN divisions whose centres fall in each hex, Census 2024.',
+      blurb: 'People per km² of the GN division nearest each hex centre, Census 2024. 14,021 GN divisions.',
     },
     {
-      id: 'growth', label: 'Population change 2012–2024', group: 'People', level: 'hex (GN divisions)', dataset: 'demographics', year: '2012–2024', unit: '%',
+      id: 'growth', label: 'Population change 2012–2024', group: 'People', level: 'GN division', dataset: 'demographics', year: '2012–2024', unit: '%',
       value: growth, t: linear(-30, 30), stops: DIV, format: (v) => `${v > 0 ? '+' : ''}${fmt(v, 1)}%`, ticks: [-30, -15, 0, 15, 30],
-      blurb: 'Change in residents between the 2012 and 2024 censuses. Hexes with fewer than 200 people in 2012 are left blank.',
+      blurb: 'Change in residents of the nearest GN division between the 2012 and 2024 censuses.',
     },
     {
       id: 'older', label: 'Aged 60 and over', group: 'People', level: 'DSD', dataset: 'census-age-sex-dsd', year: 2024, unit: '% of residents',

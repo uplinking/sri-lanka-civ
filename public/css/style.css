@@ -14,6 +14,9 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* Scrollbars: hidden everywhere; panels still scroll by wheel, trackpad and touch. */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; display: none; }
 html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text); font: 14px/1.45 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
 a { color: var(--brass-hi); }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -56,7 +59,6 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 #lens-card {
   position: fixed; z-index: 8; left: 14px; top: calc(var(--top) + 14px); width: 214px; max-height: calc(100vh - var(--top) - 230px); overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  scrollbar-width: thin;
 }
 .lens-head { display: flex; justify-content: space-between; align-items: center; font: 600 15px var(--serif); padding: 2px 6px 6px; color: var(--brass-hi); }
 .lens-head.small { font-size: 13px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); margin-top: 6px; }
@@ -68,6 +70,7 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .layer input { accent-color: var(--brass); }
 #lens-card .x { display: none; }
 .fab { display: none; }
+#api-mobile { display: none; }
 
 /* Legend */
 #legend {
@@ -101,7 +104,7 @@ body.panel-open #zoom { right: 400px; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
   display: flex; flex-direction: column;
 }
-#panel-body { overflow: auto; padding: 16px 18px 20px; scrollbar-width: thin; }
+#panel-body { overflow: auto; padding: 16px 18px 20px; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent); }
 .x { position: absolute; top: 8px; right: 10px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.06); font-size: 18px; line-height: 1; z-index: 2; }
 .x:hover { background: rgba(255, 255, 255, 0.14); }
 .kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--brass-hi); display: flex; align-items: center; gap: 6px; padding-right: 30px; }
@@ -151,6 +154,10 @@ button.chip:hover { background: rgba(217, 164, 65, 0.15); }
 .bt { height: 8px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; overflow: hidden; }
 .bt i { display: block; height: 100%; background: linear-gradient(90deg, #b07a2a, var(--brass-hi)); }
 .bv { text-align: right; font-variant-numeric: tabular-nums; }
+.spark { width: 100%; height: auto; display: block; margin-top: 4px; }
+.spark .sx { fill: var(--muted); font-size: 10px; }
+.spark .sp { fill: #cfe8a8; font-size: 10px; font-weight: 600; }
+.chip.more { display: block; width: 100%; margin-top: 8px; text-align: center; color: var(--brass-hi); }
 .ico.inline { width: 15px; height: 15px; display: inline-flex; }
 
 /* Tooltip */
@@ -211,6 +218,8 @@ button.chip:hover { background: rgba(217, 164, 65, 0.15); }
   #btn-almanac { display: none; }
   .btn { font-size: 12px; padding: 5px 8px; }
   .api-pill { display: none; }
+  #api-mobile { display: block; position: fixed; z-index: 9; top: calc(var(--top) + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 5px 12px; border-radius: 999px; font-size: 12px; text-decoration: none; color: #1a1205; background: linear-gradient(180deg, #f6dc94, #d9a441); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
+  body.panel-open #api-mobile, body.lens-open #api-mobile { display: none; }
   #lens-card { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 62vh; border-radius: 14px 14px 0 0; transform: translateY(105%); transition: transform 0.22s ease; z-index: 15; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   body.lens-open #lens-card { transform: none; }
   #lens-card .x { display: block; position: static; }
