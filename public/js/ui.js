@@ -435,10 +435,10 @@ export function initUI(ctx) {
     const t = e.target.closest('[data-ledger]');
     if (t) $('#modal-body').innerHTML = ledgerHTML(t.dataset.ledger);
   });
-  $('#btn-ledger').addEventListener('click', () => openModal(ledgerHTML()));
+  $('#btn-ledger')?.addEventListener('click', () => openModal(ledgerHTML()));
 
-  $('#btn-almanac').addEventListener('click', () => openModal(almanacHTML()));
-  $('#btn-about').addEventListener('click', () => openModal(aboutHTML()));
+  $('#btn-almanac')?.addEventListener('click', () => openModal(almanacHTML()));
+  $('#btn-about')?.addEventListener('click', () => openModal(aboutHTML()));
   $('#btn-home').addEventListener('click', () => ctx.home());
   $('#btn-zin').addEventListener('click', () => ctx.zoom(1.6));
   $('#btn-zout').addEventListener('click', () => ctx.zoom(1 / 1.6));

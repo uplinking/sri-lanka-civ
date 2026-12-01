@@ -6,3 +6,7 @@
   Cache-Control: public, no-cache
 /docs/*
   Cache-Control: public, max-age=86400
+/
+  CDN-Cache-Control: no-store
+/index.html
+  CDN-Cache-Control: no-store
