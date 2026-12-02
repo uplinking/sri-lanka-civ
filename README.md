@@ -193,6 +193,23 @@ public/js/hex.js        hex grid (adapted from usaciv, MIT)
 public/js/camera.js     camera with eased zoom and fly-to (adapted from usaciv, MIT)
 ```
 
+## The trailer
+
+The launch trailer is drawn by the map itself. `index.html?trailer` turns the app into a scripted camera
+(`public/js/trailer.js`), and every caption number is read from `world.json` when it is drawn. The cut sits on the
+music's beat grid (`public/js/trailer-timeline.js`). `scripts/trailer-render.mjs` drives headless Chrome over the
+DevTools protocol, seeks to each frame, screenshots it, and muxes the frames with the music into a 1080p MP4 with
+ffmpeg.
+
+```bash
+python3 -m http.server 8788 -d public &
+node scripts/trailer-render.mjs        # → trailer/sri-lanka-civ-trailer.mp4 (git-ignored)
+```
+
+The music is “Retro Game” by the_mountain, from Pixabay (Pixabay Content License). It is not in this
+repository; the script reads it from `~/Downloads/the_mountain-retro-game-593063.mp3` or `--music <path>`. The trailer
+files are kept out of the deployed site (`public/.assetsignore`).
+
 ## Decisions
 
 - **Name:** Sri Lanka Civ. Repository `uplinking/sri-lanka-civ`, Worker `sri-lanka-civ`.

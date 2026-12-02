@@ -495,7 +495,9 @@ function cityBanner(c, x, y, boxes, r) {
 // Loop and input
 // ---------------------------------------------------------------------------------------------------------
 let last = performance.now();
+const TRAILER = new URLSearchParams(location.search).has('trailer');
 function frame(t) {
+  if (TRAILER) return; // the trailer drives rendering frame by frame
   const dt = (t - last) / 1000; last = t;
   if (cam.step(dt)) dirty = true;
   if (dirty) { dirty = false; render(); ui.onCamera?.(); }
@@ -616,12 +618,13 @@ home(false);
 const hadHash = location.hash.length > 1;
 ui.restoreFromHash?.();
 // A short opening flight: start over the hill country and pull back to the whole island.
-if (!hadHash && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (!TRAILER && !hadHash && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const end = { x: cam.x, y: cam.y, s: cam.scale };
   const k = world.cities.find((c) => c.name === 'Kandy');
   if (k) { cam.scale = end.s * 4.5; cam.centerOn(grid.cx(k.hex), grid.cy(k.hex)); setTimeout(() => cam.flyTo(end.x, end.y, end.s, 2600), 350); }
 }
 document.fonts?.ready.then(() => { dirty = true; });
-window.__map = { cam, world, grid, state };
+window.__map = { cam, world, grid, state, proj, render: () => render(), setLens: (id) => { state.lens = id; } };
+if (TRAILER) { document.body.classList.add('trailer'); import('./trailer.js').then((m) => m.start(window.__map)); }
 requestAnimationFrame(frame);
 document.body.classList.add('ready');
