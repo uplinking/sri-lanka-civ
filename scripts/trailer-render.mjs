@@ -3,6 +3,7 @@
 //
 //   node scripts/trailer-render.mjs [--from 0 --to 45] [--music path.mp3] → trailer/frames/*.jpg and trailer/sri-lanka-civ-trailer.mp4
 //   node scripts/trailer-render.mjs --eval "expr"      → evaluate in the trailer page (debugging)
+//   node scripts/trailer-render.mjs --stills 2,10,33   → trailer/stills/t<seconds>.jpg, one frame per time
 //
 // Needs Google Chrome and ffmpeg, and a local server for public/ on PORT (python3 -m http.server 8788 -d public).
 
@@ -15,6 +16,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const PORT = arg('--port', '8788');
 const FROM = Number(arg('--from', 0)), TO = Number(arg('--to', DURATION));
 const EVAL = arg('--eval', null);
+const STILLS = arg('--stills', null);
 const MUSIC_FILE = arg('--music', `${homedir()}/Downloads/${MUSIC.file}`);
 const OUT = new URL('../trailer/', import.meta.url).pathname;
 const FRAMES = OUT + 'frames/';
@@ -64,6 +66,17 @@ await sleep(500);
 
 if (EVAL) {
   console.log(JSON.stringify(await evaluate(EVAL), null, 1));
+  chrome.kill();
+  process.exit(0);
+}
+
+if (STILLS) {
+  mkdirSync(OUT + 'stills/', { recursive: true });
+  for (const t of STILLS.split(',').map(Number)) {
+    await evaluate(`window.__trailer.seek(${t}); new Promise((r) => requestAnimationFrame(() => r(1)))`);
+    const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
+    writeFileSync(`${OUT}stills/t${t}.jpg`, Buffer.from(shot.result.data, 'base64'));
+  }
   chrome.kill();
   process.exit(0);
 }

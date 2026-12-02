@@ -2,13 +2,13 @@
 //
 // Music: "Retro Game" by the_mountain (Pixabay, Pixabay Content License), not stored in this repo. The track's drop
 // grid starts at 17.30 s (its drop hit sounds at 17.47 s) and a strong kick falls every 1.237 s (97 bpm, two kicks a bar). The video starts the track
-// at MUSIC.offset, so the grid starts at 8.0 s and every cut below sits on a kick: KICK(k) = 8.0 + 1.237·k.
+// at MUSIC.offset, so the grid starts at 8.0 s and every shot change below sits on a kick (shots dissolve rather than cut): KICK(k) = 8.0 + 1.237·k.
 export const FPS = 30;
 export const W = 1920, H = 1080;
 export const MUSIC = { offset: 9.30, fadeIn: 0.4, fadeOut: 2.6, file: 'the_mountain-retro-game-593063.mp3' };
 const P = 1.237;
 export const KICK = (k) => +(8.0 + P * k).toFixed(3);
-// The track's drop hit sounds 0.17 s after the beat grid's downbeat (a pickup), so the slam waits for it.
+// The track's drop hit sounds 0.17 s after the beat grid's downbeat (a pickup); the logo rises on it.
 export const DROP = 8.17;
 export const DURATION = +(KICK(19) + 7.0).toFixed(3);
 
@@ -25,22 +25,8 @@ export const SHOTS = {
   title: [KICK(19), DURATION],
 };
 export const LENS_CUTS = [
-  [KICK(4), KICK(5), 'density', 'Population density'],
-  [KICK(5), KICK(6), 'growth', 'Population change 2012–2024'],
-  [KICK(6), KICK(7), 'poverty', 'Poverty, 2019'],
-  [KICK(7), KICK(8), 'piped', 'Piped water, 2024'],
+  [KICK(4), KICK(5.33), 'density', 'Population density'],
+  [KICK(5.33), KICK(6.67), 'poverty', 'Poverty, 2019'],
+  [KICK(6.67), KICK(8), 'piped', 'Piped water, 2024'],
 ];
 export const LEDGER_SWITCH = KICK(15.5);
-
-// Visual hits (flash and shake) on the cuts.
-export const HITS = [
-  { t: 3.2, kind: 'soft' },
-  { t: DROP, kind: 'drop' },
-  ...[4, 5, 6, 7].map((k) => ({ t: KICK(k), kind: 'cut' })),
-  { t: KICK(8), kind: 'big' },
-  { t: KICK(11), kind: 'cut' },
-  { t: KICK(14), kind: 'big' },
-  { t: LEDGER_SWITCH, kind: 'soft' },
-  { t: KICK(17), kind: 'cut' },
-  { t: KICK(19), kind: 'final' },
-];

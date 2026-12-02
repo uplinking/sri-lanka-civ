@@ -196,14 +196,18 @@ public/js/camera.js     camera with eased zoom and fly-to (adapted from usaciv, 
 ## The trailer
 
 The launch trailer is drawn by the map itself. `index.html?trailer` turns the app into a scripted camera
-(`public/js/trailer.js`), and every caption number is read from `world.json` when it is drawn. The cut sits on the
-music's beat grid (`public/js/trailer-timeline.js`). `scripts/trailer-render.mjs` drives headless Chrome over the
+(`public/js/trailer.js`), and every caption number is read from `world.json` when it is drawn. It plays as a game
+launch: an "Introducing" beat, the Sri Lanka Civ logo rising over the hill country on the music's drop, one slow
+camera move per feature (lenses, the economy, wonders, the Ledger), a "Play free" title card, and a closing card that
+credits the developing-country.org API. Shots change on the music's beat grid (`public/js/trailer-timeline.js`),
+dipping through dark or dissolving rather than hard-cutting. `scripts/trailer-render.mjs` drives headless Chrome over the
 DevTools protocol, seeks to each frame, screenshots it, and muxes the frames with the music into a 1080p MP4 with
 ffmpeg.
 
 ```bash
 python3 -m http.server 8788 -d public &
 node scripts/trailer-render.mjs        # → trailer/sri-lanka-civ-trailer.mp4 (git-ignored)
+node scripts/trailer-render.mjs --stills 10,30   # → trailer/stills/t10.jpg, t30.jpg for checking a frame
 ```
 
 The music is “Retro Game” by the_mountain, from Pixabay (Pixabay Content License). It is not in this
