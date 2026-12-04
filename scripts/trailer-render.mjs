@@ -1,7 +1,7 @@
 // Renders the launch trailer: drives headless Chrome over the DevTools protocol (no npm packages), seeks the
 // trailer page to every frame, screenshots it, then muxes the frames with the score into an MP4 with ffmpeg.
 //
-//   node scripts/trailer-render.mjs [--from 0 --to 45] [--music path.mp3] → trailer/frames/*.jpg and trailer/sri-lanka-civ-trailer.mp4
+//   node scripts/trailer-render.mjs [--from 0 --to 25] [--music path.mp3] → trailer/frames/*.jpg and trailer/sri-lanka-civ-trailer.mp4
 //   node scripts/trailer-render.mjs --eval "expr"      → evaluate in the trailer page (debugging)
 //   node scripts/trailer-render.mjs --stills 2,10,33   → trailer/stills/t<seconds>.jpg, one frame per time
 //
@@ -95,13 +95,15 @@ chrome.kill();
 
 if (FROM === 0 && TO === DURATION) {
   // The music file is not in the repository (Pixabay licence: use in a video, do not redistribute the track).
-  const audio = existsSync(MUSIC_FILE) ? ['-ss', String(MUSIC.offset), '-t', String(DURATION), '-i', MUSIC_FILE] : [];
+  // The video opens silent; the track comes in at MUSIC.start, from MUSIC.offset into the track.
+  const audio = existsSync(MUSIC_FILE) ? ['-ss', String(MUSIC.offset), '-t', String(DURATION - MUSIC.start), '-i', MUSIC_FILE] : [];
   if (!audio.length) console.warn(`  no music at ${MUSIC_FILE}; rendering silent`);
-  const fade = `afade=t=in:st=0:d=${MUSIC.fadeIn},afade=t=out:st=${(DURATION - MUSIC.fadeOut).toFixed(2)}:d=${MUSIC.fadeOut}`;
+  const ms = Math.round(MUSIC.start * 1000);
+  const fade = `afade=t=in:st=0:d=0.02,adelay=${ms}|${ms},afade=t=out:st=${(DURATION - MUSIC.fadeOut).toFixed(2)}:d=${MUSIC.fadeOut}`;
   const args = ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', FRAMES + '%05d.jpg', ...audio,
     '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', '14M', '-bufsize', '28M', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
     ...(audio.length ? ['-af', fade] : []),
-    ...(audio.length ? ['-c:a', 'aac', '-b:a', '256k', '-shortest'] : []), OUT + 'sri-lanka-civ-trailer.mp4'];
+    ...(audio.length ? ['-c:a', 'aac', '-b:a', '256k', '-t', String(DURATION)] : []), OUT + 'sri-lanka-civ-trailer.mp4'];
   await new Promise((r, j) => spawn('ffmpeg', args, { stdio: 'inherit' }).on('exit', (c) => (c ? j(new Error('ffmpeg failed')) : r())));
   console.log(`  wrote trailer/sri-lanka-civ-trailer.mp4`);
 }

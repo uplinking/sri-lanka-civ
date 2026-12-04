@@ -76,6 +76,8 @@ export function start(map) {
     .tr-cta { margin-top: 44px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
     .tr-play { padding: 20px 56px; border-radius: 14px; font: 900 44px "Cinzel", serif; letter-spacing: .14em; color: #1a1205;
       background: linear-gradient(180deg, #fbe7a8, #d9a441 60%, #b07a2a); border: 2px solid #fff1c4; box-shadow: 0 0 0 4px rgba(26,18,5,.6), 0 12px 70px rgba(217,164,65,.55); }
+    .tr-built { font: 500 26px "IBM Plex Sans"; color: rgba(246,236,210,.75); }
+    .tr-built b { color: #f3d488; font-weight: 600; }
     .tr-urlx { font: 600 32px "IBM Plex Sans"; color: #f6ecd2; letter-spacing: .03em; text-shadow: 0 2px 18px rgba(0,0,0,.8); }
     .tr-end { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; text-align: center; opacity: 0; background: #0b0a10; }
     .tr-end .in { display: flex; flex-direction: column; align-items: center; }
@@ -111,14 +113,13 @@ export function start(map) {
       <svg class="emb" viewBox="0 0 40 40"><path d="M20 2 36 11v18L20 38 4 29V11z" fill="#1d3a2c" stroke="#d9a441" stroke-width="1.6"/><path d="M19 9c3 1 6 5 7 9 1 5-1 10-5 12-3 1-5-1-6-4-1-4 0-8 1-11 0-2 1-5 3-6z" fill="#8fbf5a"/><path d="M22 14l3 6-3 1z" fill="#6c5a3a"/></svg>
       <div class="pre">SRI LANKA</div>
       <div class="civ">CIV</div>
-      <div class="rule">A strategy game</div>
-      <div class="tr-cta"><div class="tr-play">PLAY FREE</div><div class="tr-urlx">civ.developing-country.org</div></div>
+      <div class="rule">A technical demo</div>
+      <div class="tr-cta"><div class="tr-urlx">civ.developing-country.org</div><div class="tr-built">Built on the <b>developing-country.org</b> API</div></div>
     </div></div>
     <div class="tr-end"><div class="in">
       <svg class="dc" viewBox="0 0 64 64"><rect width="64" height="64" fill="#eee5fa"/><path fill="#0a0b0b" transform="translate(5.404 50.070) scale(0.02545 -0.02545)" d="M523 -24Q326 -24 214.0 118.0Q102 260 102 512Q102 672 155.0 792.0Q208 912 303.5 979.0Q399 1046 526 1046Q662 1046 749 946V1331L998 1444V0H749V84Q675 -24 523 -24ZM564 215Q628 215 673.0 237.5Q718 260 749 305V718Q718 760 668.5 784.0Q619 808 564 808Q463 808 408.0 731.5Q353 655 353 512Q353 418 378.0 351.5Q403 285 450.0 250.0Q497 215 564 215ZM1565.0 -24Q1424.0 -24 1321.0 41.0Q1218.0 106 1162.0 225.5Q1106.0 345 1106.0 510Q1106.0 675 1162.5 795.0Q1219.0 915 1323.0 980.5Q1427.0 1046 1568.0 1046Q1727.0 1046 1832.5 972.5Q1938.0 899 1985.0 755L1748.0 675Q1724.0 739 1678.0 773.5Q1632.0 808 1572.0 808Q1475.0 808 1417.5 728.0Q1360.0 648 1360.0 510Q1360.0 374 1416.0 294.0Q1472.0 214 1567.0 214Q1634.0 214 1681.5 252.0Q1729.0 290 1752.0 363L1988.0 292Q1943.0 135 1835.5 55.5Q1728.0 -24 1565.0 -24Z"/></svg>
       <div class="head">Sri Lanka’s<br><b>open data platform</b></div>
       <div class="url">developing-country.org</div>
-      <div class="api">Sri Lanka Civ is built on its free API</div>
     </div></div>
     <div class="tr-bar top"></div><div class="tr-bar bot"></div>`;
   document.body.appendChild(root);
@@ -177,33 +178,23 @@ export function start(map) {
   const lens = (id, label) => ({ lens: id, chip: `Lens · ${label}`, at: { x: island.x + 60, y: island.y + 8 }, r: wholeR * 1.02, d: [-14, 0], z: 1.05,
     kick: '13 lenses', big: 'Read the country.' });
   const SHOT = {
-    'every-district': { at: island, r: wholeR * 1.0, d: [0, -10], z: 1.1, center: 'Every district.', dim: 0.35, fadeIn: 0.6 },
-    'every-town': { at: colombo, r: 30, d: [26, -10], z: 1.08, center: 'Every town.', dim: 0.35 },
-    'every-hill': { at: kandy, r: 34, d: [-24, 6], z: 1.08, center: 'Every hill.', dim: 0.35 },
-    'every-harbour': { at: cityAt('Trincomalee', anu), r: 28, d: [20, 10], z: 1.08, center: 'Every harbour.', dim: 0.35 },
-    'every-ruin': { at: polo, r: 30, d: [-20, -8], z: 1.08, center: 'Every ruin.', dim: 0.35 },
-    introducing: { black: true, center: '<span style="letter-spacing:.4em">Introducing</span>' },
+    'dc-open': { dc: true },
+    'end-card': { at: { x: island.x, y: island.y + 8 }, r: wholeR * 0.9, d: [0, 0], z: 1.03, logo: true, cta: true, dim: 0.62, blur: 2.5 },
     logo: { at: kandy, r: 36, d: [30, -10], z: 1.06, logo: true, dim: 0.45 },
     'lens-density': lens('density', 'Population density'),
     'lens-poverty': lens('poverty', 'Poverty'),
     'lens-piped': lens('piped', 'Piped water'),
     'lens-growth': lens('growth', 'Population change'),
     headquarters: { at: { x: colombo.x + 6, y: colombo.y - 4 }, r: 34, d: [-16, -10], z: 1.08, kick: 'Colombo', big: `${hqs.toLocaleString('en')} headquarters.` },
-    port: { at: { x: colombo.x - 40, y: colombo.y }, r: 11, d: [18, 0], z: 1.1, kick: 'Port of Colombo', big: 'Trade with the world.', sub: `${(cargo?.cargoKt / 1000).toFixed(1)} million tonnes of cargo, ${cargo?.cargoYear}` },
-    works: { at: works0 ? ll(works0.lng, works0.lat) : colombo, r: 40, d: [10, 16], z: 1.08, kick: 'Development', big: `${world.developments.length} projects under way.` },
-    wonders: { at: { x: sigXY[0], y: sigXY[1] }, r: 52, d: [-18, 8], z: 1.08, kick: 'Sigiriya', big: `Discover ${wonders} wonders.` },
-    ancient: { at: anu, r: 48, d: [20, -8], z: 1.08, kick: 'Anuradhapura', big: 'Ancient cities.' },
-    parks: { at: yala ? ll(yala.lng, yala.lat) : island, r: 24, d: [-20, -6], z: 1.08, kick: 'Yala', big: 'National parks.' },
-    harvest: { at: rice, r: 26, d: [18, 10], z: 1.08, kick: 'The dry zone', big: 'Grow the harvest.' },
-    treasury: { at: island, r: wholeR * 1.3, d: [-10, 0], z: 1.02, ledger: 'treasury', kick: 'The ledger', big: 'Run the<br>treasury.', top: true },
-    trade: { at: island, r: wholeR * 1.3, d: [10, 0], z: 1.02, ledger: 'trade', kick: 'The ledger', big: 'Balance<br>trade.', top: true },
-    citizens: { at: cityAt('Gampola', kandy), r: 32, d: [-22, -10], z: 1.08, kick: 'The hill country', big: `${(pop / 1e6).toFixed(1)} million citizens.` },
+    port: { at: { x: colombo.x - 40, y: colombo.y }, r: 11, d: [18, 0], z: 1.1, kick: `Port of Colombo · ${cargo?.cargoYear}`, big: `${(cargo?.cargoKt / 1000).toFixed(1)} million tonnes<br>of cargo.` },
+    wonders: { at: { x: sigXY[0], y: sigXY[1] }, r: 52, d: [-18, 8], z: 1.08, kick: 'Sigiriya', big: `${wonders} wonders.` },
+    harvest: { at: rice, r: 26, d: [18, 10], z: 1.08, kick: 'The dry zone', big: 'The rice harvest.' },
+    treasury: { at: island, r: wholeR * 1.3, d: [-10, 0], z: 1.02, ledger: 'treasury', kick: 'The ledger', big: 'The<br>treasury.', top: true },
+    trade: { at: island, r: wholeR * 1.3, d: [10, 0], z: 1.02, ledger: 'trade', kick: 'The ledger', big: 'Trade and<br>debt.', top: true },
+    citizens: { at: cityAt('Gampola', kandy), r: 32, d: [-22, -10], z: 1.08, kick: 'The hill country', big: `${(pop / 1e6).toFixed(1)} million people.` },
     jaffna: { at: cityAt('Jaffna', island), r: 28, d: [22, 6], z: 1.08, kick: 'The north', big: 'From Jaffna…' },
     galle: { at: cityAt('Galle', island), r: 28, d: [-22, -6], z: 1.08, kick: 'The south', big: '…to Galle.' },
-    provinces: { lens: 'political', at: { x: island.x + 60, y: island.y + 8 }, r: wholeR * 0.98, d: [0, -12], z: 1.05, kick: 'Your island', big: '25 districts.<br>9 provinces.' },
-    'your-turn': { at: { x: island.x, y: island.y + 8 }, r: wholeR * 1.1, d: [0, 10], z: 0.92, kick: '', big: 'Your turn.' },
-    'game-card': { at: { x: island.x, y: island.y + 8 }, r: wholeR * 0.9, d: [0, 0], z: 1.03, logo: true, cta: true, dim: 0.62, blur: 2.5 },
-    'dc-card': { dc: true },
+    provinces: { lens: 'political', at: { x: island.x + 60, y: island.y + 8 }, r: wholeR * 0.98, d: [0, -12], z: 1.05, kick: 'Sri Lanka', big: '25 districts.<br>9 provinces.' },
   };
 
   // ---------- the cut ----------
@@ -223,7 +214,6 @@ export function start(map) {
 
     let black = s.black ? 1 : 0;
     if (s.fadeIn) black = Math.max(black, 1 - smooth(since / s.fadeIn));
-    if (id === 'logo') black = Math.max(black, 1 - smooth(since / 0.25));
 
     if (s.at) {
       map.setLens(s.lens || 'terrain');
@@ -255,20 +245,27 @@ export function start(map) {
     if (s.chip) chip(s.chip, 1);
 
     if (s.logo) {
-      logo.style.opacity = id === 'logo' ? smooth(since / 0.3) : 1;
+      logo.style.opacity = id === 'logo' ? 1 : smooth(since / 0.3) * (1 - smooth((t - (DURATION - 0.6)) / 0.6));
       logo.querySelector('.in').style.transform = `scale(${lerp(1, 0.97, k)})`;
       logo.querySelector('.rule').style.opacity = 1;
       const cta = logo.querySelector('.tr-cta');
       cta.style.display = s.cta ? '' : 'none';
-      cta.style.opacity = s.cta ? smooth((since - 0.5) / 0.3) : 0;
+      cta.style.opacity = s.cta ? smooth((since - 0.4) / 0.3) : 0;
       cta.style.transform = 'none';
       if (s.cta) { $('.tr-rays').style.opacity = 0.5; $('.tr-rays').style.transform = `rotate(${since * 4}deg)`; }
     }
     if (s.dc) {
       const end = $('.tr-end');
       end.style.opacity = 1;
-      end.firstElementChild.style.opacity = smooth(since / 0.25) * (1 - smooth((t - (DURATION - 0.7)) / 0.7));
-      end.firstElementChild.style.transform = `scale(${lerp(1.03, 1, easeOut(since / 0.6)) - k * 0.01})`;
+      end.firstElementChild.style.opacity = 1;
+      end.firstElementChild.style.transform = `scale(${1 - k * 0.015})`;
+      const mark = end.querySelector('.dc');
+      mark.style.opacity = since > 0.3 ? 1 : 0;
+      mark.style.transform = `scale(${lerp(1.12, 1, easeOut((since - 0.3) / 0.25))})`;
+      mark.style.filter = `drop-shadow(0 0 ${lerp(90, 0, smooth((since - 0.3) / 0.5))}px rgba(238,229,250,.9))`;
+      end.querySelector('.head').style.opacity = smooth((since - 0.85) / 0.3);
+      end.querySelector('.head').style.transform = `translateY(${lerp(14, 0, easeOut((since - 0.85) / 0.4))}px)`;
+      end.querySelector('.url').style.opacity = smooth((since - 1.4) / 0.3);
     }
 
     const filt = `brightness(${1 - (s.dim || 0)}) saturate(1.08) contrast(1.04)${s.blur ? ` blur(${s.blur}px)` : ''}`;

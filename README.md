@@ -196,11 +196,11 @@ public/js/camera.js     camera with eased zoom and fly-to (adapted from usaciv, 
 ## The trailer
 
 The launch trailer is drawn by the map itself. `index.html?trailer` turns the app into a scripted camera
-(`public/js/trailer.js`), and every caption number is read from `world.json` when it is drawn. It plays as a game
-launch in quick cuts: one line of text per shot and a hard cut on every kick of the music
-(`public/js/trailer-timeline.js` holds the cut list). "Introducing" leads into the Sri Lanka Civ logo on the drop, a run
-of feature shots (lenses, the economy, wonders, the harvest, the Ledger) follows, then a "Play free" card and a closing
-developing-country.org card: Sri Lanka's open data platform, whose API the game is built on. `scripts/trailer-render.mjs` drives headless Chrome over the
+(`public/js/trailer.js`), and every caption number is read from `world.json` when it is drawn. It opens silent on
+the developing-country.org card (Sri Lanka's open data platform); the music comes in on its drop with the Sri Lanka
+Civ logo, followed by about 17 seconds of quick cuts, one line of text per shot and a hard cut on every kick
+(`public/js/trailer-timeline.js` holds the cut list), and it closes on a card naming it a technical demo built on the
+developing-country.org API. `scripts/trailer-render.mjs` drives headless Chrome over the
 DevTools protocol, seeks to each frame, screenshots it, and muxes the frames with the music into a 1080p MP4 with
 ffmpeg.
 
