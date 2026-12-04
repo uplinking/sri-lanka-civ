@@ -1,7 +1,7 @@
 // Launch trailer for Sri Lanka Civ, drawn frame by frame by the real map. Open index.html?trailer at 1920×1080;
 // scripts/trailer-render.mjs calls window.__trailer.seek(t) for every frame and screenshots it. Every number in the
 // captions is read from data/world.json here, at render time.
-import { SHOTS, DURATION, FPS, LENS_CUTS, LEDGER_SWITCH, DROP } from './trailer-timeline.js';
+import { CUTS, DURATION, FPS } from './trailer-timeline.js';
 
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
 const smooth = (k) => { k = clamp01(k); return k * k * (3 - 2 * k); };
@@ -53,7 +53,6 @@ export function start(map) {
     .tr-bar { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 45; }
     .tr-bar.top { top: 0 } .tr-bar.bot { bottom: 0 }
     .tr-black { position: fixed; inset: 0; background: #000; z-index: 44; opacity: 0; }
-    .tr-xfade { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; pointer-events: none; opacity: 0; }
     .tr-grain { position: fixed; inset: -50px; z-index: 43; opacity: .045; pointer-events: none; }
     .tr-cap { position: fixed; left: 120px; bottom: 150px; z-index: 47; max-width: 1300px; }
     .tr-shade { position: fixed; left: 0; bottom: 0; width: 1500px; height: 620px; z-index: 46; pointer-events: none; opacity: 0;
@@ -63,7 +62,7 @@ export function start(map) {
     .tr-big { font: 900 104px/1.04 "Cinzel", serif; letter-spacing: .03em; text-transform: uppercase; color: #fff3d6;
       text-shadow: 0 3px 0 #6b4a17, 0 8px 40px rgba(0,0,0,.75); }
     .tr-sub { font: 500 30px/1.35 "IBM Plex Sans"; color: #e9dcc0; margin-top: 18px; text-shadow: 0 2px 18px rgba(0,0,0,.8); }
-    .tr-cold .cold-t { font: 700 64px/1.25 "Cinzel", serif; letter-spacing: .08em; text-transform: uppercase; color: #efe3c6; }
+    .tr-cold .cold-t { font: 700 96px/1.2 "Cinzel", serif; letter-spacing: .08em; text-transform: uppercase; color: #efe3c6; }
     .tr-logo { position: fixed; inset: 0; z-index: 47; display: grid; place-items: center; text-align: center; opacity: 0; }
     .tr-logo .in { display: flex; flex-direction: column; align-items: center; }
     .tr-logo .emb { width: 132px; height: 132px; filter: drop-shadow(0 0 40px rgba(243,212,136,.6)); }
@@ -78,10 +77,13 @@ export function start(map) {
     .tr-play { padding: 20px 56px; border-radius: 14px; font: 900 44px "Cinzel", serif; letter-spacing: .14em; color: #1a1205;
       background: linear-gradient(180deg, #fbe7a8, #d9a441 60%, #b07a2a); border: 2px solid #fff1c4; box-shadow: 0 0 0 4px rgba(26,18,5,.6), 0 12px 70px rgba(217,164,65,.55); }
     .tr-urlx { font: 600 32px "IBM Plex Sans"; color: #f6ecd2; letter-spacing: .03em; text-shadow: 0 2px 18px rgba(0,0,0,.8); }
-    .tr-end { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; text-align: center; opacity: 0; background: #05080b; }
-    .tr-end .a { font: 600 26px "IBM Plex Sans"; letter-spacing: .42em; text-transform: uppercase; color: rgba(239,227,198,.8); }
-    .tr-end .b { font: 600 84px/1.1 "Fraunces", serif; color: #f3d488; margin-top: 22px; }
-    .tr-end .c { font: 500 28px "IBM Plex Sans"; color: rgba(239,227,198,.75); margin-top: 26px; }
+    .tr-end { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; text-align: center; opacity: 0; background: #0b0a10; }
+    .tr-end .in { display: flex; flex-direction: column; align-items: center; }
+    .tr-end .dc { width: 168px; height: 168px; border-radius: 30px; overflow: hidden; box-shadow: 0 20px 80px rgba(238,229,250,.18); }
+    .tr-end .head { font: 700 112px/1.02 "IBM Plex Sans"; letter-spacing: -.01em; color: #f4effa; margin-top: 56px; text-transform: uppercase; }
+    .tr-end .head b { color: #c9b3f0; font-weight: 700; }
+    .tr-end .url { font: 500 34px "IBM Plex Sans"; color: rgba(244,239,250,.72); margin-top: 40px; letter-spacing: .02em; }
+    .tr-end .api { font: 500 24px "IBM Plex Sans"; color: rgba(244,239,250,.5); margin-top: 14px; }
     .tr-chip { position: fixed; top: 110px; left: 120px; z-index: 47; padding: 14px 24px; border-radius: 999px; border: 1.5px solid rgba(243,212,136,.7); background: rgba(10,18,26,.78);
       font: 600 24px "IBM Plex Sans"; letter-spacing: .2em; text-transform: uppercase; color: #f3d488; }
     .tr-src { position: fixed; right: 120px; bottom: 96px; z-index: 47; font: 500 18px "IBM Plex Sans"; color: rgba(246,236,210,.75); text-align: right; }
@@ -98,7 +100,7 @@ export function start(map) {
   const root = document.createElement('div');
   root.className = 'tr';
   root.innerHTML = `
-    <canvas class="tr-xfade"></canvas><div class="tr-rays"></div><canvas class="tr-embers" width="${W}" height="${H}"></canvas>
+    <div class="tr-rays"></div><canvas class="tr-embers" width="${W}" height="${H}"></canvas>
     <div class="tr-vig"></div><canvas class="tr-grain" width="${W + 100}" height="${H + 100}"></canvas>
     <div class="tr-black"></div>
     <div class="tr-cold"><div class="cold-t"></div></div>
@@ -112,10 +114,11 @@ export function start(map) {
       <div class="rule">A strategy game</div>
       <div class="tr-cta"><div class="tr-play">PLAY FREE</div><div class="tr-urlx">civ.developing-country.org</div></div>
     </div></div>
-    <div class="tr-end"><div>
-      <div class="a">Built on the</div>
-      <div class="b">developing-country.org API</div>
-      <div class="c">Every number in the game is real data.</div>
+    <div class="tr-end"><div class="in">
+      <svg class="dc" viewBox="0 0 64 64"><rect width="64" height="64" fill="#eee5fa"/><path fill="#0a0b0b" transform="translate(5.404 50.070) scale(0.02545 -0.02545)" d="M523 -24Q326 -24 214.0 118.0Q102 260 102 512Q102 672 155.0 792.0Q208 912 303.5 979.0Q399 1046 526 1046Q662 1046 749 946V1331L998 1444V0H749V84Q675 -24 523 -24ZM564 215Q628 215 673.0 237.5Q718 260 749 305V718Q718 760 668.5 784.0Q619 808 564 808Q463 808 408.0 731.5Q353 655 353 512Q353 418 378.0 351.5Q403 285 450.0 250.0Q497 215 564 215ZM1565.0 -24Q1424.0 -24 1321.0 41.0Q1218.0 106 1162.0 225.5Q1106.0 345 1106.0 510Q1106.0 675 1162.5 795.0Q1219.0 915 1323.0 980.5Q1427.0 1046 1568.0 1046Q1727.0 1046 1832.5 972.5Q1938.0 899 1985.0 755L1748.0 675Q1724.0 739 1678.0 773.5Q1632.0 808 1572.0 808Q1475.0 808 1417.5 728.0Q1360.0 648 1360.0 510Q1360.0 374 1416.0 294.0Q1472.0 214 1567.0 214Q1634.0 214 1681.5 252.0Q1729.0 290 1752.0 363L1988.0 292Q1943.0 135 1835.5 55.5Q1728.0 -24 1565.0 -24Z"/></svg>
+      <div class="head">Sri Lanka’s<br><b>open data platform</b></div>
+      <div class="url">developing-country.org</div>
+      <div class="api">Sri Lanka Civ is built on its free API</div>
     </div></div>
     <div class="tr-bar top"></div><div class="tr-bar bot"></div>`;
   document.body.appendChild(root);
@@ -164,157 +167,128 @@ export function start(map) {
     ledgerOpen = tab;
   };
 
-  // ---------- shots: one slow, continuous camera move each ----------
-  const mid = { x: (sigXY[0] + anu.x + polo.x) / 3, y: (sigXY[1] + anu.y + polo.y) / 3 };
-  const lensAt = (t) => (LENS_CUTS.find(([a, b]) => t >= a && t < b) || LENS_CUTS[LENS_CUTS.length - 1]);
-  const VIEW = {
-    arrive: (k) => ({ lens: 'terrain', cam: camLerp({ x: island.x, y: island.y, r: wholeR * 0.3 }, WHOLE, smoother(k)) }),
-    highlands: (k) => ({ lens: 'terrain', cam: { x: kandy.x + lerp(-16, 14, k), y: kandy.y + lerp(10, -6, k), r: lerp(38, 34, k) } }),
-    lenses: (k, t) => ({ lens: lensAt(t)[2], cam: { x: island.x + 60 + lerp(-10, 10, k), y: island.y + 8, r: wholeR * lerp(1.04, 1.0, k) } }),
-    capital: (k) => ({ lens: 'terrain', cam: camLerp({ x: colombo.x + 16, y: colombo.y - 16, r: 22 }, { x: colombo.x + 4, y: colombo.y + 2, r: 28 }, smooth(k)) }),
-    wonders: (k) => ({ lens: 'terrain', cam: camLerp({ x: mid.x - 16, y: mid.y - 8, r: 15 }, { x: lerp(mid.x, sigXY[0], 0.5), y: lerp(mid.y, sigXY[1], 0.5), r: 18 }, smooth(k)) }),
-    ledger: (k) => ({ lens: 'terrain', cam: { x: island.x + lerp(-8, 8, k), y: island.y, r: wholeR * 1.3 } }),
-    pullback: (k) => ({ lens: 'terrain', cam: camLerp({ x: island.x, y: island.y, r: wholeR * 1.3 }, { x: island.x, y: island.y + 8, r: wholeR * 0.86 }, smoother(k)) }),
-    title: (k) => ({ lens: 'terrain', cam: { x: island.x, y: island.y + 8, r: wholeR * lerp(0.86, 0.9, k) } }),
-  };
-  const ORDER = ['arrive', 'hush', 'highlands', 'lenses', 'capital', 'wonders', 'ledger', 'pullback', 'title'];
-  const XF = 0.8; // dissolve length between shots and between lenses
-
-  const xfade = $('.tr-xfade'), xx = xfade.getContext('2d');
-  const draw = (v) => { map.setLens(v.lens); setCam(v.cam.x, v.cam.y, v.cam.r); map.render(); };
-  // Renders `from` into the dissolve layer (fading out over the live frame), then `to` as the live frame.
-  const dissolve = (from, to, o) => {
-    if (o > 0.001) {
-      draw(from);
-      if (xfade.width !== canvas.width) { xfade.width = canvas.width; xfade.height = canvas.height; }
-      xx.clearRect(0, 0, xfade.width, xfade.height); xx.drawImage(canvas, 0, 0);
-    }
-    xfade.style.opacity = o > 0.001 ? o : 0;
-    draw(to);
+  // ---------- shots: one line of text each, hard cuts on the beat, a quick drift inside each ----------
+  const ll = (lng, lat) => { const [x, y] = map.proj(lng, lat); return { x, y }; };
+  const wonder = (re) => world.wonders.find((w) => re.test(w.name));
+  const cityAt = (n, fb) => (city(n) ? at(city(n).hex) : fb);
+  const yala = wonder(/yala/i), works0 = world.developments[0];
+  const riceHexes = world.resources.filter((r) => r.kind === 'rice' && /Polonnaruwa|Anuradhapura/.test(r.district)).map((r) => at(r.hex));
+  const rice = riceHexes.length ? { x: riceHexes.reduce((a, p) => a + p.x, 0) / riceHexes.length, y: riceHexes.reduce((a, p) => a + p.y, 0) / riceHexes.length } : polo;
+  const lens = (id, label) => ({ lens: id, chip: `Lens · ${label}`, at: { x: island.x + 60, y: island.y + 8 }, r: wholeR * 1.02, d: [-14, 0], z: 1.05,
+    kick: '13 lenses', big: 'Read the country.' });
+  const SHOT = {
+    'every-district': { at: island, r: wholeR * 1.0, d: [0, -10], z: 1.1, center: 'Every district.', dim: 0.35, fadeIn: 0.6 },
+    'every-town': { at: colombo, r: 30, d: [26, -10], z: 1.08, center: 'Every town.', dim: 0.35 },
+    'every-hill': { at: kandy, r: 34, d: [-24, 6], z: 1.08, center: 'Every hill.', dim: 0.35 },
+    'every-harbour': { at: cityAt('Trincomalee', anu), r: 28, d: [20, 10], z: 1.08, center: 'Every harbour.', dim: 0.35 },
+    'every-ruin': { at: polo, r: 30, d: [-20, -8], z: 1.08, center: 'Every ruin.', dim: 0.35 },
+    introducing: { black: true, center: '<span style="letter-spacing:.4em">Introducing</span>' },
+    logo: { at: kandy, r: 36, d: [30, -10], z: 1.06, logo: true, dim: 0.45 },
+    'lens-density': lens('density', 'Population density'),
+    'lens-poverty': lens('poverty', 'Poverty'),
+    'lens-piped': lens('piped', 'Piped water'),
+    'lens-growth': lens('growth', 'Population change'),
+    headquarters: { at: { x: colombo.x + 6, y: colombo.y - 4 }, r: 34, d: [-16, -10], z: 1.08, kick: 'Colombo', big: `${hqs.toLocaleString('en')} headquarters.` },
+    port: { at: { x: colombo.x - 40, y: colombo.y }, r: 11, d: [18, 0], z: 1.1, kick: 'Port of Colombo', big: 'Trade with the world.', sub: `${(cargo?.cargoKt / 1000).toFixed(1)} million tonnes of cargo, ${cargo?.cargoYear}` },
+    works: { at: works0 ? ll(works0.lng, works0.lat) : colombo, r: 40, d: [10, 16], z: 1.08, kick: 'Development', big: `${world.developments.length} projects under way.` },
+    wonders: { at: { x: sigXY[0], y: sigXY[1] }, r: 52, d: [-18, 8], z: 1.08, kick: 'Sigiriya', big: `Discover ${wonders} wonders.` },
+    ancient: { at: anu, r: 48, d: [20, -8], z: 1.08, kick: 'Anuradhapura', big: 'Ancient cities.' },
+    parks: { at: yala ? ll(yala.lng, yala.lat) : island, r: 24, d: [-20, -6], z: 1.08, kick: 'Yala', big: 'National parks.' },
+    harvest: { at: rice, r: 26, d: [18, 10], z: 1.08, kick: 'The dry zone', big: 'Grow the harvest.' },
+    treasury: { at: island, r: wholeR * 1.3, d: [-10, 0], z: 1.02, ledger: 'treasury', kick: 'The ledger', big: 'Run the<br>treasury.', top: true },
+    trade: { at: island, r: wholeR * 1.3, d: [10, 0], z: 1.02, ledger: 'trade', kick: 'The ledger', big: 'Balance<br>trade.', top: true },
+    citizens: { at: cityAt('Gampola', kandy), r: 32, d: [-22, -10], z: 1.08, kick: 'The hill country', big: `${(pop / 1e6).toFixed(1)} million citizens.` },
+    jaffna: { at: cityAt('Jaffna', island), r: 28, d: [22, 6], z: 1.08, kick: 'The north', big: 'From Jaffna…' },
+    galle: { at: cityAt('Galle', island), r: 28, d: [-22, -6], z: 1.08, kick: 'The south', big: '…to Galle.' },
+    provinces: { lens: 'political', at: { x: island.x + 60, y: island.y + 8 }, r: wholeR * 0.98, d: [0, -12], z: 1.05, kick: 'Your island', big: '25 districts.<br>9 provinces.' },
+    'your-turn': { at: { x: island.x, y: island.y + 8 }, r: wholeR * 1.1, d: [0, 10], z: 0.92, kick: '', big: 'Your turn.' },
+    'game-card': { at: { x: island.x, y: island.y + 8 }, r: wholeR * 0.9, d: [0, 0], z: 1.03, logo: true, cta: true, dim: 0.62, blur: 2.5 },
+    'dc-card': { dc: true },
   };
 
   // ---------- the cut ----------
   function seek(t) {
-    let black = 0;
-    const capEl = $('.tr-cap'); capEl.style.top = 'auto'; capEl.style.bottom = '150px'; $('.tr-shade').style.display = '';
+    const capEl = $('.tr-cap');
     cap('', '', '', 0); chip('', 0); src('', 0);
     $('.tr-cold').style.opacity = 0; $('.tr-rays').style.opacity = 0; $('.tr-end').style.opacity = 0;
     const logo = $('.tr-logo'); logo.style.opacity = 0;
-    let ledgerTab = null, dim = 0;
 
-    const name = t < SHOTS.cold[1] ? 'cold' : ORDER.find((n) => inShot(t, SHOTS[n])) || 'title';
-    const view = (n) => VIEW[n]?.(local(t, SHOTS[n]), t);
+    const i = Math.max(0, CUTS.findIndex(([a, b]) => t >= a && t < b));
+    const [a, b, id] = i >= 0 && t < DURATION ? CUTS[i] : CUTS[CUTS.length - 1];
+    const s = SHOT[id], k = local(t, [a, b]), since = t - a;
+    // a caption that carries on from the previous shot does not re-animate
+    let capStart = a;
+    for (let j = i - 1; j >= 0 && SHOT[CUTS[j][2]].big === s.big; j--) capStart = CUTS[j][0];
+    const rise = easeOut((t - capStart) / 0.18);
 
-    if (name === 'cold') {
-      black = 1;
-      $('.tr-cold').style.opacity = win(t, 0.5, 2.95, 0.8, 0.5);
-      $('.cold-t').innerHTML = 'Every empire begins<br>with <span style="color:#f3d488">one island.</span>';
-      $('.cold-t').style.transform = `scale(${1 + t * 0.01})`;
-    } else if (name === 'arrive') {
-      cap('25 districts · 9 provinces', 'One island.', 'Real terrain. Real towns. Real numbers.', win(t, 4.3, 6.9, 0.6, 0.4));
-      black = Math.max(t < 4.0 ? 1 - smooth((t - 3.2) / 0.8) : 0, smooth((t - 6.85) / 0.4));
-    } else if (name === 'hush') {
-      black = 1;
-      $('.tr-cold').style.opacity = win(t, SHOTS.hush[0] + 0.05, SHOTS.hush[1] + 0.4, 0.3, 0.3);
-      $('.cold-t').innerHTML = '<span style="letter-spacing:.4em">Introducing</span>';
-      $('.cold-t').style.transform = 'none';
-    } else if (name === 'highlands') {
-      // the logo rises out of black over the hill country, then gives way to the land
-      const tt = t - DROP;
-      black = 1 - smooth(tt / 1.4);
-      $('.tr-cold').style.opacity = 1 - smooth(tt / 0.5);
-      $('.cold-t').innerHTML = '<span style="letter-spacing:.4em">Introducing</span>';
-      const lo = win(t, DROP + 0.2, DROP + 3.1, 1.0, 0.7);
-      logo.style.opacity = lo; dim = lo * 0.45;
-      logo.querySelector('.in').style.transform = `scale(${lerp(1.035, 1, easeOut(tt / 3))})`;
-      logo.querySelector('.rule').style.opacity = smooth((tt - 0.7) / 0.6);
-      logo.querySelector('.tr-cta').style.display = 'none';
-      cap('The hill country', `${(pop / 1e6).toFixed(1)} million citizens.`, 'Every town and village from the 2024 census.', win(t, DROP + 3.3, SHOTS.highlands[1] - 0.1, 0.6, 0.4));
-    } else if (name === 'lenses') {
-      const c = lensAt(t);
-      chip(`Lens · ${c[3]}`, win(t, c[0] + 0.15, c[1] + 0.05, 0.4, 0.3));
-      cap('13 lenses', 'See everything.', 'Density, poverty, water, schools, jobs.', win(t, SHOTS.lenses[0] + 0.5, SHOTS.lenses[1] - 0.15, 0.6, 0.4));
-    } else if (name === 'capital') {
-      cap('Colombo', 'Build an economy.', `${hqs.toLocaleString('en')} company headquarters · ${(cargo?.cargoKt / 1000).toFixed(1)} million tonnes through the port`, win(t, SHOTS.capital[0] + 0.5, SHOTS.capital[1] - 0.15, 0.6, 0.4));
-    } else if (name === 'wonders') {
-      cap('The cultural triangle', `Discover ${wonders} wonders.`, 'Ancient cities, national parks and forts.', win(t, SHOTS.wonders[0] + 0.5, SHOTS.wonders[1] - 0.15, 0.6, 0.4));
-    } else if (name === 'ledger') {
-      const k = local(t, SHOTS.ledger);
-      ledgerTab = t < LEDGER_SWITCH ? 'treasury' : 'trade';
-      capEl.style.top = '150px'; capEl.style.bottom = 'auto'; $('.tr-shade').style.display = 'none';
-      cap('The ledger', 'Balance<br>the<br>books.', 'Treasury, trade, debt, harvests.', win(t, SHOTS.ledger[0] + 0.4, SHOTS.ledger[1] - 0.2, 0.6, 0.5));
+    let black = s.black ? 1 : 0;
+    if (s.fadeIn) black = Math.max(black, 1 - smooth(since / s.fadeIn));
+    if (id === 'logo') black = Math.max(black, 1 - smooth(since / 0.25));
+
+    if (s.at) {
+      map.setLens(s.lens || 'terrain');
+      const cx = s.at.x + s.d[0] * (k - 0.5), cy = s.at.y + s.d[1] * (k - 0.5);
+      setCam(cx, cy, s.r * lerp(1, s.z, k));
+      map.render();
+    }
+    setLedger(s.ledger || null);
+    if (s.ledger) {
       const card = document.querySelector('.modal-card');
+      document.getElementById('modal').style.opacity = 1;
       if (card) {
-        const dip = 1 - 0.95 * (1 - smooth(Math.abs(t - LEDGER_SWITCH) / 0.3));
-        card.style.transform = `perspective(1600px) translateX(330px) translateY(${lerp(24, -24, k)}px) rotateY(-8deg) rotateX(3deg) scale(${lerp(0.9, 0.93, k)})`;
-        card.style.opacity = win(t, SHOTS.ledger[0] + 0.2, SHOTS.ledger[1] - 0.1, 0.7, 0.6) * dip;
-        document.getElementById('modal').style.opacity = win(t, SHOTS.ledger[0], SHOTS.ledger[1], 0.7, 0.6);
+        card.style.opacity = 1;
+        card.style.transform = `perspective(1600px) translateX(330px) translateY(${lerp(16, -16, k)}px) rotateY(-8deg) rotateX(3deg) scale(${lerp(0.9, 0.93, k)})`;
       }
-    } else if (name === 'pullback') {
-      cap('Your turn', 'Rule the island.', '', win(t, SHOTS.pullback[0] + 0.5, SHOTS.pullback[1] - 0.1, 0.6, 0.4));
     }
 
-    setLedger(ledgerTab);
-
-    // camera and dissolves
-    if (VIEW[name]) {
-      const i = ORDER.indexOf(name), prev = ORDER[i - 1];
-      const since = t - SHOTS[name][0];
-      let from = null, o = 0;
-      // similar framings dissolve; different framings dip briefly through dark
-      const DISSOLVE = { pullback: 1, title: 1 }, DIP = 0.32;
-      if (VIEW[prev] && DISSOLVE[name] && since < XF) { from = view(prev); o = 1 - smooth(since / XF); }
-      if (!DISSOLVE[name] && name !== 'arrive' && name !== 'highlands') black = Math.max(black, 1 - smooth(since / DIP));
-      const next = ORDER[i + 1], left = SHOTS[name][1] - t;
-      if (next && !DISSOLVE[next] && next !== 'hush' && VIEW[next]) black = Math.max(black, 1 - smooth(left / DIP));
-      if (name === 'lenses') {
-        const c = lensAt(t), j = LENS_CUTS.indexOf(c);
-        if (j > 0 && t - c[0] < XF) { from = { ...view('lenses'), lens: LENS_CUTS[j - 1][2] }; o = 1 - smooth((t - c[0]) / XF); }
-      }
-      dissolve(from, view(name), from ? o : 0);
-    } else {
-      xfade.style.opacity = 0;
+    if (s.center) {
+      $('.tr-cold').style.opacity = rise;
+      $('.cold-t').innerHTML = s.center;
+      $('.cold-t').style.transform = `scale(${lerp(1.04, 1, rise) + k * 0.02})`;
     }
+    if (s.big) {
+      capEl.style.top = s.top ? '150px' : 'auto'; capEl.style.bottom = s.top ? 'auto' : '150px';
+      $('.tr-shade').style.display = s.top ? 'none' : '';
+      cap(s.kick || '', s.big, s.sub || '', rise);
+      capEl.style.transform = `translateY(${(1 - rise) * 16}px)`;
+    }
+    if (s.chip) chip(s.chip, 1);
 
-    // title card, then the credit
-    const tt = t - SHOTS.title[0];
-    if (name === 'title') {
-      const endAt = DURATION - 2.9;
-      dim = 0.6 * smooth(tt / 1.2);
-      logo.style.opacity = smooth(tt / 1.1) * (1 - smooth((t - endAt) / 0.7));
-      logo.querySelector('.in').style.transform = `scale(${lerp(1.03, 1, easeOut(tt / 3))})`;
-      logo.querySelector('.rule').style.opacity = smooth((tt - 0.6) / 0.6);
-      const cta = logo.querySelector('.tr-cta'); cta.style.display = '';
-      cta.style.opacity = smooth((tt - 1.2) / 0.7);
-      cta.style.transform = `translateY(${lerp(14, 0, easeOut((tt - 1.2) / 0.9))}px)`;
-      $('.tr-rays').style.opacity = smooth(tt / 1.6) * 0.6;
-      $('.tr-rays').style.transform = `rotate(${tt * 3}deg)`;
+    if (s.logo) {
+      logo.style.opacity = id === 'logo' ? smooth(since / 0.3) : 1;
+      logo.querySelector('.in').style.transform = `scale(${lerp(1, 0.97, k)})`;
+      logo.querySelector('.rule').style.opacity = 1;
+      const cta = logo.querySelector('.tr-cta');
+      cta.style.display = s.cta ? '' : 'none';
+      cta.style.opacity = s.cta ? smooth((since - 0.5) / 0.3) : 0;
+      cta.style.transform = 'none';
+      if (s.cta) { $('.tr-rays').style.opacity = 0.5; $('.tr-rays').style.transform = `rotate(${since * 4}deg)`; }
+    }
+    if (s.dc) {
       const end = $('.tr-end');
-      end.style.opacity = smooth((t - endAt) / 0.7);
-      end.firstElementChild.style.opacity = 1 - smooth((t - (DURATION - 0.6)) / 0.6);
-      end.firstElementChild.style.transform = `translateY(${lerp(10, 0, easeOut((t - endAt) / 1.2))}px)`;
-      $('.tr-end .c').textContent = `${datasets} datasets, ${calls} calls. Every number in the game is real data.`;
+      end.style.opacity = 1;
+      end.firstElementChild.style.opacity = smooth(since / 0.25) * (1 - smooth((t - (DURATION - 0.7)) / 0.7));
+      end.firstElementChild.style.transform = `scale(${lerp(1.03, 1, easeOut(since / 0.6)) - k * 0.01})`;
     }
-    const filt = `brightness(${1 - dim}) saturate(1.08) contrast(1.04)${name === 'title' ? ` blur(${lerp(0, 2.5, smooth(tt / 1.2))}px)` : ''}`;
-    canvas.style.filter = filt; xfade.style.filter = filt;
+
+    const filt = `brightness(${1 - (s.dim || 0)}) saturate(1.08) contrast(1.04)${s.blur ? ` blur(${s.blur}px)` : ''}`;
+    canvas.style.filter = filt;
     canvas.style.transform = 'none';
 
-    // embers drifting up behind the title
+    // embers behind the game card
     ex.clearRect(0, 0, W, H);
-    if (name === 'title') {
-      const ek = smooth(tt / 1.5);
-      for (let i = 0; i < 70; i++) {
-        const sp = 30 + hash(i) * 60, x0 = hash(i + 7) * W, ph = hash(i + 13) * 20;
-        const y = H + 40 - ((t * sp + ph * 60) % (H + 120)), x = x0 + Math.sin(t * 0.9 + i) * 26;
-        const a = ek * (0.2 + 0.5 * hash(i + 21)) * (y / H);
-        ex.fillStyle = `rgba(255,${190 + hash(i) * 50 | 0},120,${a})`;
-        ex.beginPath(); ex.arc(x, y, 1 + hash(i + 3) * 2.2, 0, Math.PI * 2); ex.fill();
+    if (s.cta) {
+      for (let n = 0; n < 70; n++) {
+        const sp = 30 + hash(n) * 60, x0 = hash(n + 7) * W, ph = hash(n + 13) * 20;
+        const y = H + 40 - ((t * sp + ph * 60) % (H + 120)), x = x0 + Math.sin(t * 0.9 + n) * 26;
+        ex.fillStyle = `rgba(255,${190 + hash(n) * 50 | 0},120,${(0.2 + 0.5 * hash(n + 21)) * (y / H)})`;
+        ex.beginPath(); ex.arc(x, y, 1 + hash(n + 3) * 2.2, 0, Math.PI * 2); ex.fill();
       }
     }
 
-    // letterbox, black, grain
-    const bar = name === 'title' ? lerp(70, 0, smooth(tt / 1.2)) : smooth((t - 3.0) / 1.0) * 70;
-    $('.tr-bar.top').style.height = $('.tr-bar.bot').style.height = `${bar}px`;
+    // letterbox on the gameplay shots, off for the cards; black; grain
+    const cards = s.cta || s.dc;
+    $('.tr-bar.top').style.height = $('.tr-bar.bot').style.height = `${cards ? 0 : 70}px`;
     $('.tr-black').style.opacity = black;
     const f = Math.floor(t * FPS);
     g2.clearRect(0, 0, grain.width, grain.height);
