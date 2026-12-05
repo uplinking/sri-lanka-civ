@@ -196,8 +196,9 @@ public/js/camera.js     camera with eased zoom and fly-to (adapted from usaciv, 
 ## The trailer
 
 The launch trailer is drawn by the map itself. `index.html?trailer` turns the app into a scripted camera
-(`public/js/trailer.js`), and every caption number is read from `world.json` when it is drawn. It opens silent on
-the developing-country.org card (Sri Lanka's open data platform); the music comes in on its drop with the Sri Lanka
+(`public/js/trailer.js`), and every caption number is read from `world.json` when it is drawn. It opens silent: the
+dc mark flashes alone, then "Sri Lanka's open data platform" fills the screen over a dusk sky with gulls
+(their cries and the surf are synthesised by `scripts/trailer-sfx.mjs`); the music comes in on its drop with the Sri Lanka
 Civ logo, followed by about 17 seconds of quick cuts, one line of text per shot and a hard cut on every kick
 (`public/js/trailer-timeline.js` holds the cut list), and it closes on a card naming it a technical demo built on the
 developing-country.org API. `scripts/trailer-render.mjs` drives headless Chrome over the

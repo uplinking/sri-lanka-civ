@@ -4,6 +4,7 @@
 //   node scripts/trailer-render.mjs [--from 0 --to 25] [--music path.mp3] → trailer/frames/*.jpg and trailer/sri-lanka-civ-trailer.mp4
 //   node scripts/trailer-render.mjs --eval "expr"      → evaluate in the trailer page (debugging)
 //   node scripts/trailer-render.mjs --stills 2,10,33   → trailer/stills/t<seconds>.jpg, one frame per time
+//   node scripts/trailer-render.mjs --mux              → re-mux the existing frames with the music and gulls.wav
 //
 // Needs Google Chrome and ffmpeg, and a local server for public/ on PORT (python3 -m http.server 8788 -d public).
 
@@ -18,10 +19,14 @@ const FROM = Number(arg('--from', 0)), TO = Number(arg('--to', DURATION));
 const EVAL = arg('--eval', null);
 const STILLS = arg('--stills', null);
 const MUSIC_FILE = arg('--music', `${homedir()}/Downloads/${MUSIC.file}`);
+const MUX_ONLY = process.argv.includes('--mux');
 const OUT = new URL('../trailer/', import.meta.url).pathname;
 const FRAMES = OUT + 'frames/';
+const SFX_FILE = OUT + 'gulls.wav';
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const DBG = 9333;
+
+if (MUX_ONLY) { await mux(); process.exit(0); }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const chrome = spawn(CHROME, [
@@ -93,18 +98,33 @@ for (let f = f0; f < f1; f++) {
 console.log(`\n  ${f1 - f0} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 chrome.kill();
 
-if (FROM === 0 && TO === DURATION) {
-  // The music file is not in the repository (Pixabay licence: use in a video, do not redistribute the track).
-  // The video opens silent; the track comes in at MUSIC.start, from MUSIC.offset into the track.
-  const audio = existsSync(MUSIC_FILE) ? ['-ss', String(MUSIC.offset), '-t', String(DURATION - MUSIC.start), '-i', MUSIC_FILE] : [];
-  if (!audio.length) console.warn(`  no music at ${MUSIC_FILE}; rendering silent`);
-  const ms = Math.round(MUSIC.start * 1000);
-  const fade = `afade=t=in:st=0:d=0.02,adelay=${ms}|${ms},afade=t=out:st=${(DURATION - MUSIC.fadeOut).toFixed(2)}:d=${MUSIC.fadeOut}`;
-  const args = ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', FRAMES + '%05d.jpg', ...audio,
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', '14M', '-bufsize', '28M', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
-    ...(audio.length ? ['-af', fade] : []),
-    ...(audio.length ? ['-c:a', 'aac', '-b:a', '256k', '-t', String(DURATION)] : []), OUT + 'sri-lanka-civ-trailer.mp4'];
-  await new Promise((r, j) => spawn('ffmpeg', args, { stdio: 'inherit' }).on('exit', (c) => (c ? j(new Error('ffmpeg failed')) : r())));
-  console.log(`  wrote trailer/sri-lanka-civ-trailer.mp4`);
-}
+if (FROM === 0 && TO === DURATION) await mux();
 process.exit(0);
+
+// The music file is not in the repository (Pixabay licence: use in a video, do not redistribute the track).
+// The video opens on the synthesised surf and gulls (trailer/gulls.wav from scripts/trailer-sfx.mjs, if present);
+// the track comes in at MUSIC.start, from MUSIC.offset into the track.
+async function mux() {
+  const hasMusic = existsSync(MUSIC_FILE), hasSfx = existsSync(SFX_FILE);
+  if (!hasMusic) console.warn(`  no music at ${MUSIC_FILE}`);
+  if (!hasSfx) console.warn('  no trailer/gulls.wav (node scripts/trailer-sfx.mjs)');
+  const inputs = [], chains = [], mix = [];
+  if (hasMusic) {
+    inputs.push('-ss', String(MUSIC.offset), '-t', String(DURATION - MUSIC.start), '-i', MUSIC_FILE);
+    const ms = Math.round(MUSIC.start * 1000);
+    chains.push(`[1:a]afade=t=in:st=0:d=0.02,adelay=${ms}|${ms}[m]`); mix.push('[m]');
+  }
+  if (hasSfx) {
+    inputs.push('-i', SFX_FILE);
+    chains.push(`[${hasMusic ? 2 : 1}:a]volume=1[s]`); mix.push('[s]');
+  }
+  const audio = mix.length
+    ? ['-filter_complex', `${chains.join(';')};${mix.join('')}amix=inputs=${mix.length}:normalize=0:duration=longest,apad,afade=t=out:st=${(DURATION - MUSIC.fadeOut).toFixed(2)}:d=${MUSIC.fadeOut}[a]`,
+       '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '256k']
+    : [];
+  const args = ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', FRAMES + '%05d.jpg', ...inputs, ...audio,
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', '14M', '-bufsize', '28M', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+    '-t', String(DURATION), OUT + 'sri-lanka-civ-trailer.mp4'];
+  await new Promise((r, j) => spawn('ffmpeg', args, { stdio: 'inherit' }).on('exit', (c) => (c ? j(new Error('ffmpeg failed')) : r())));
+  console.log('  wrote trailer/sri-lanka-civ-trailer.mp4');
+}

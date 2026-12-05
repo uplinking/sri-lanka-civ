@@ -81,11 +81,15 @@ export function start(map) {
     .tr-urlx { font: 600 32px "IBM Plex Sans"; color: #f6ecd2; letter-spacing: .03em; text-shadow: 0 2px 18px rgba(0,0,0,.8); }
     .tr-end { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; text-align: center; opacity: 0; background: #0b0a10; }
     .tr-end .in { display: flex; flex-direction: column; align-items: center; }
-    .tr-end .dc { width: 168px; height: 168px; border-radius: 30px; overflow: hidden; box-shadow: 0 20px 80px rgba(238,229,250,.18); }
-    .tr-end .head { font: 700 112px/1.02 "IBM Plex Sans"; letter-spacing: -.01em; color: #f4effa; margin-top: 56px; text-transform: uppercase; }
-    .tr-end .head b { color: #c9b3f0; font-weight: 700; }
-    .tr-end .url { font: 500 34px "IBM Plex Sans"; color: rgba(244,239,250,.72); margin-top: 40px; letter-spacing: .02em; }
-    .tr-end .api { font: 500 24px "IBM Plex Sans"; color: rgba(244,239,250,.5); margin-top: 14px; }
+    .tr-end .dc { width: 220px; height: 220px; border-radius: 40px; overflow: hidden; box-shadow: 0 20px 80px rgba(238,229,250,.18); }
+    .tr-sky { position: fixed; inset: 0; z-index: 48; opacity: 0; overflow: hidden;
+      background: linear-gradient(180deg, #1c1638 0%, #3b2a63 30%, #8a5a9a 58%, #e39aae 80%, #f7c99a 100%); }
+    .tr-sky .sun { position: absolute; left: 50%; bottom: -260px; width: 1400px; height: 700px; margin-left: -700px; border-radius: 50%;
+      background: radial-gradient(ellipse at 50% 50%, rgba(255,226,180,.85) 0%, rgba(255,196,160,.35) 35%, rgba(255,180,160,0) 70%); }
+    .tr-sky canvas { position: absolute; inset: 0; }
+    .tr-sky .head { position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+      font: 800 168px/.98 "IBM Plex Sans"; letter-spacing: -.02em; color: #fbf6ff; text-transform: uppercase;
+      text-shadow: 0 6px 60px rgba(40,20,70,.45); }
     .tr-chip { position: fixed; top: 110px; left: 120px; z-index: 47; padding: 14px 24px; border-radius: 999px; border: 1.5px solid rgba(243,212,136,.7); background: rgba(10,18,26,.78);
       font: 600 24px "IBM Plex Sans"; letter-spacing: .2em; text-transform: uppercase; color: #f3d488; }
     .tr-src { position: fixed; right: 120px; bottom: 96px; z-index: 47; font: 500 18px "IBM Plex Sans"; color: rgba(246,236,210,.75); text-align: right; }
@@ -118,9 +122,10 @@ export function start(map) {
     </div></div>
     <div class="tr-end"><div class="in">
       <svg class="dc" viewBox="0 0 64 64"><rect width="64" height="64" fill="#eee5fa"/><path fill="#0a0b0b" transform="translate(5.404 50.070) scale(0.02545 -0.02545)" d="M523 -24Q326 -24 214.0 118.0Q102 260 102 512Q102 672 155.0 792.0Q208 912 303.5 979.0Q399 1046 526 1046Q662 1046 749 946V1331L998 1444V0H749V84Q675 -24 523 -24ZM564 215Q628 215 673.0 237.5Q718 260 749 305V718Q718 760 668.5 784.0Q619 808 564 808Q463 808 408.0 731.5Q353 655 353 512Q353 418 378.0 351.5Q403 285 450.0 250.0Q497 215 564 215ZM1565.0 -24Q1424.0 -24 1321.0 41.0Q1218.0 106 1162.0 225.5Q1106.0 345 1106.0 510Q1106.0 675 1162.5 795.0Q1219.0 915 1323.0 980.5Q1427.0 1046 1568.0 1046Q1727.0 1046 1832.5 972.5Q1938.0 899 1985.0 755L1748.0 675Q1724.0 739 1678.0 773.5Q1632.0 808 1572.0 808Q1475.0 808 1417.5 728.0Q1360.0 648 1360.0 510Q1360.0 374 1416.0 294.0Q1472.0 214 1567.0 214Q1634.0 214 1681.5 252.0Q1729.0 290 1752.0 363L1988.0 292Q1943.0 135 1835.5 55.5Q1728.0 -24 1565.0 -24Z"/></svg>
-      <div class="head">Sri Lanka’s<br><b>open data platform</b></div>
-      <div class="url">developing-country.org</div>
     </div></div>
+    <div class="tr-sky"><div class="sun"></div><canvas class="gulls-back" width="${W}" height="${H}"></canvas>
+      <div class="head"><div>Sri Lanka’s<br>open data<br>platform</div></div>
+      <canvas class="gulls-front" width="${W}" height="${H}"></canvas></div>
     <div class="tr-bar top"></div><div class="tr-bar bot"></div>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
@@ -135,6 +140,47 @@ export function start(map) {
     x.putImageData(img, 0, 0); return c;
   });
   const embers = $('.tr-embers'), ex = embers.getContext('2d');
+
+  // ---------- gulls over the headline: silhouettes against the dusk, flapping, then gliding ----------
+  const gb = $('.gulls-back').getContext('2d'), gf = $('.gulls-front').getContext('2d');
+  const GULLS = Array.from({ length: 11 }, (_, n) => {
+    const z = n < 2 ? 0.9 + 0.1 * hash(n + 40) : 0.12 + 0.55 * hash(n + 41); // two close ones cross in front of the type
+    return { z, y: n === 0 ? 300 : n === 1 ? 760 : 110 + hash(n + 42) * (H - 380),
+      x0: n === 0 ? -700 : n === 1 ? -1900 : -200 + hash(n + 43) * (W + 100),
+      vx: 90 + z * 900, vy: (hash(n + 44) - 0.6) * 50 * z, rate: 6 + hash(n + 45) * 3, ph: hash(n + 46) * 6.28 };
+  });
+  // A gull seen from behind: two tapered wings with the shallow M of a gull, folding with the flap.
+  const gull = (g, s, flap) => {
+    const elbow = (flap > 0 ? lerp(-0.12, -0.36, flap) : lerp(-0.12, 0.06, -flap)) * s;
+    const tip = (flap > 0 ? lerp(0.0, -0.62, flap) : lerp(0.0, 0.34, -flap)) * s;
+    const yAt = (u) => (u < 0.42 ? lerp(0, elbow, Math.sin((u / 0.42) * Math.PI / 2)) : lerp(elbow, tip, ((u - 0.42) / 0.58) ** 1.4));
+    g.beginPath();
+    for (const side of [-1, 1]) {
+      const N = 14;
+      for (let i = 0; i <= N; i++) { const u = i / N; const x = side * u * s * (1 - 0.08 * u * u), y = yAt(u); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      for (let i = N; i >= 0; i--) { const u = i / N; const x = side * u * s * (1 - 0.08 * u * u) - side * 0.05 * s * u, y = yAt(u) + s * (0.15 * (1 - u) ** 0.8 + 0.012); g.lineTo(x, y); }
+      g.closePath();
+    }
+    g.fill();
+    g.beginPath(); g.ellipse(0, 0.07 * s, 0.07 * s, 0.13 * s, 0, 0, Math.PI * 2); g.fill(); // body
+    g.beginPath(); g.arc(0, -0.04 * s, 0.05 * s, 0, Math.PI * 2); g.fill();                // head
+  };
+  const paintGulls = (since) => {
+    gb.clearRect(0, 0, W, H); gf.clearRect(0, 0, W, H);
+    for (const b of GULLS) {
+      const x = b.x0 + b.vx * since, y = b.y + b.vy * since + Math.sin(since * 2 + b.ph) * 8 * b.z;
+      if (x < -300 || x > W + 300) continue;
+      const s = 22 + b.z * 200;
+      const cyc = (since * b.rate + b.ph) % 12.56; // flap for a while, then hold the wings out and glide
+      const flap = cyc < 7 ? Math.sin(cyc * 1.6) : 0.1;
+      const g = b.z > 0.8 ? gf : gb;
+      const tone = Math.round(lerp(120, 18, b.z)); // far birds fade into the haze
+      g.save(); g.translate(x, y); g.rotate(Math.sin(since * 1.3 + b.ph) * 0.07);
+      g.filter = b.z > 0.85 ? 'blur(1.5px)' : 'none';
+      g.fillStyle = `rgba(${tone + 14},${tone},${tone + 30},${lerp(0.6, 0.97, b.z)})`;
+      gull(g, s, flap); g.restore();
+    }
+  };
 
   // ---------- camera ----------
   const setCam = (x, y, r) => { cam.stop(); cam.x = x; cam.y = y; cam.scale = r / R; };
@@ -178,7 +224,8 @@ export function start(map) {
   const lens = (id, label) => ({ lens: id, chip: `Lens · ${label}`, at: { x: island.x + 60, y: island.y + 8 }, r: wholeR * 1.02, d: [-14, 0], z: 1.05,
     kick: '13 lenses', big: 'Read the country.' });
   const SHOT = {
-    'dc-open': { dc: true },
+    'dc-logo': { dc: true },
+    'dc-head': { sky: true },
     'end-card': { at: { x: island.x, y: island.y + 8 }, r: wholeR * 0.9, d: [0, 0], z: 1.03, logo: true, cta: true, dim: 0.62, blur: 2.5 },
     logo: { at: kandy, r: 36, d: [30, -10], z: 1.06, logo: true, dim: 0.45 },
     'lens-density': lens('density', 'Population density'),
@@ -201,7 +248,7 @@ export function start(map) {
   function seek(t) {
     const capEl = $('.tr-cap');
     cap('', '', '', 0); chip('', 0); src('', 0);
-    $('.tr-cold').style.opacity = 0; $('.tr-rays').style.opacity = 0; $('.tr-end').style.opacity = 0;
+    $('.tr-cold').style.opacity = 0; $('.tr-rays').style.opacity = 0; $('.tr-end').style.opacity = 0; $('.tr-sky').style.opacity = 0;
     const logo = $('.tr-logo'); logo.style.opacity = 0;
 
     const i = Math.max(0, CUTS.findIndex(([a, b]) => t >= a && t < b));
@@ -260,12 +307,18 @@ export function start(map) {
       end.firstElementChild.style.opacity = 1;
       end.firstElementChild.style.transform = `scale(${1 - k * 0.015})`;
       const mark = end.querySelector('.dc');
-      mark.style.opacity = since > 0.3 ? 1 : 0;
-      mark.style.transform = `scale(${lerp(1.12, 1, easeOut((since - 0.3) / 0.25))})`;
-      mark.style.filter = `drop-shadow(0 0 ${lerp(90, 0, smooth((since - 0.3) / 0.5))}px rgba(238,229,250,.9))`;
-      end.querySelector('.head').style.opacity = smooth((since - 0.85) / 0.3);
-      end.querySelector('.head').style.transform = `translateY(${lerp(14, 0, easeOut((since - 0.85) / 0.4))}px)`;
-      end.querySelector('.url').style.opacity = smooth((since - 1.4) / 0.3);
+      mark.style.opacity = since > 0.25 ? 1 : 0;
+      mark.style.transform = `scale(${lerp(1.12, 1, easeOut((since - 0.25) / 0.25))})`;
+      mark.style.filter = `drop-shadow(0 0 ${lerp(110, 0, smooth((since - 0.25) / 0.55))}px rgba(238,229,250,.9))`;
+    }
+    if (s.sky) {
+      const sky = $('.tr-sky');
+      sky.style.opacity = 1;
+      const head = sky.querySelector('.head');
+      head.style.opacity = smooth((since - 0.1) / 0.25);
+      head.style.transform = `translateY(${lerp(20, 0, easeOut((since - 0.1) / 0.45))}px) scale(${1 + k * 0.025})`;
+      sky.querySelector('.sun').style.transform = `translateY(${lerp(30, 0, k)}px)`;
+      paintGulls(since);
     }
 
     const filt = `brightness(${1 - (s.dim || 0)}) saturate(1.08) contrast(1.04)${s.blur ? ` blur(${s.blur}px)` : ''}`;
@@ -284,7 +337,7 @@ export function start(map) {
     }
 
     // letterbox on the gameplay shots, off for the cards; black; grain
-    const cards = s.cta || s.dc;
+    const cards = s.cta || s.dc || s.sky;
     $('.tr-bar.top').style.height = $('.tr-bar.bot').style.height = `${cards ? 0 : 70}px`;
     $('.tr-black').style.opacity = black;
     const f = Math.floor(t * FPS);
